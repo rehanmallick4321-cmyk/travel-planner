@@ -299,4 +299,7 @@ def render_auth_page() -> None:
                     st.success("Welcome back!")
                     st.rerun()
                 except Exception as e:
-                    st.error(f"Login failed: {e}")
+                    st.error(f"Login failed: {e}") 
+
+
+render_auth_page()
