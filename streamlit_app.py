@@ -103,7 +103,7 @@ def get_gemini_model(api_key: str):
 
     genai.configure(api_key=api_key)
     return genai.GenerativeModel(
-        "gemini-2.0-flash",
+        "gemini-3.8-flash",
         generation_config={"response_mime_type": "application/json"},
     )
 
