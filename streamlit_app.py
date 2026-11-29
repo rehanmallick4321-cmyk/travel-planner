@@ -483,7 +483,8 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
     if trip.get("special_requests"):
         st.info(f"**Special Requests:** {trip['special_requests']}")
 
-    days = fetch_itinerary(supabase, trip_id)
+    access_token = st.session_state["session"].access_token
+    days = fetch_itinerary(trip_id, access_token)
 
     col_gen, col_del = st.columns([3, 1])
     with col_gen:
