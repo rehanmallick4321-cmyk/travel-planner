@@ -620,4 +620,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-render_auth_page()
