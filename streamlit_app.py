@@ -527,7 +527,7 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
         tabs = st.tabs([f"Day {d['day_number']}" for d in days])
 
         for tab, day in zip(tabs, days):
-            with tab:            with tab:
+            with tab:            
                 day_title = day.get("title") or f"Day {day['day_number']}"
                 st.markdown(f"### {day_title}")
                 if day.get("summary"):
