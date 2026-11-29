@@ -301,5 +301,323 @@ def render_auth_page() -> None:
                 except Exception as e:
                     st.error(f"Login failed: {e}") 
 
+        with tab_signup:
+            with st.form("signup_form"):
+                full_name = st.text_input("Full Name", placeholder="Jane Doe")
+                email = st.text_input("Email", placeholder="you@example.com")
+                password = st.text_input("Password", type="password", help="Minimum 6 characters")
+                confirm = st.text_input("Confirm Password", type="password")
+                submitted = st.form_submit_button(
+                    "Create Account", type="primary", use_container_width=True
+                )
 
+            if submitted:
+                if len(password) < 6:
+                    st.error("Password must be at least 6 characters.")
+                elif password != confirm:
+                    st.error("Passwords do not match.")
+                else:
+                    try:
+                        supabase = get_supabase()
+                        res = supabase.auth.sign_up(
+                            {
+                                "email": email,
+                                "password": password,
+                                "options": {"data": {"full_name": full_name}},
+                            }
+                        )
+                        if res.session:
+                            st.session_state["user"] = res.user
+                            st.session_state["session"] = res.session
+                            st.success("Account created!")
+                            st.rerun()
+                        else:
+                            st.info(
+                                "Account created! Check your email to confirm, then sign in."
+                            )
+                    except Exception as exc:
+                        st.error(f"Sign up failed: {exc}")
+
+
+# ── App Pages ────────────────────────────────────────────────────────────────
+
+
+def render_dashboard(supabase: Client, user_id: str) -> None:
+    """Render the user's trip dashboard."""
+    st.title("🗺️ My Travel Dashboard")
+
+    trips = (
+        supabase.table("trips")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("updated_at", desc=True)
+        .execute()
+        .data
+    )
+
+    today_str = date.today().isoformat()
+    upcoming = sum(1 for t in trips if t.get("start_date") and t["start_date"] >= today_str)
+    countries = len({t["country"].strip() for t in trips if t.get("country")})
+    total_days = sum(int(t.get("num_days") or 0) for t in trips)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Trips", len(trips))
+    c2.metric("Upcoming", upcoming)
+    c3.metric("Countries", countries)
+    c4.metric("Days Planned", total_days)
+
+    st.divider()
+
+    if not trips:
+        st.info("No trips yet! Use **Plan New Trip** in the sidebar to create your first adventure.")
+        return
+
+    status_filter = st.selectbox("Filter by status", ["all", "draft", "generated", "saved"])
+    filtered = trips if status_filter == "all" else [t for t in trips if t.get("status") == status_filter]
+
+    for trip in filtered:
+        with st.container(border=True):
+            left, right = st.columns([3, 1])
+            with left:
+                st.subheader(f"📍 {trip['destination']}" + (f", {trip['country']}" if trip.get("country") else ""))
+                st.caption(
+                    f"📅 {trip.get('start_date') or 'Flexible'} → {trip.get('end_date') or 'Flexible'} "
+                    f"• {trip.get('num_days') or '?'} days • "
+                    f"💰 {trip.get('budget_level', 'mid-range')} • "
+                    f"🧭 {trip.get('travel_style', 'cultural')} • "
+                    f"Status: **{trip.get('status', 'draft').upper()}**"
+                )
+            with right:
+                if st.button("Open Trip", key=f"open_{trip['id']}", use_container_width=True):
+                    st.session_state["selected_trip_id"] = trip["id"]
+                    st.session_state["page"] = "Trip Detail"
+                    st.rerun()
+
+
+def render_trip_builder(supabase: Client, user_id: str) -> None:
+    """Render the smart trip builder form."""
+    st.title("✨ Plan a New Trip")
+
+    with st.form("trip_builder_form"):
+        col1, col2 = st.columns(2)
+        destination = col1.text_input("Destination City / Region *", placeholder="e.g., Tokyo, Paris, Bali")
+        country = col2.text_input("Country", placeholder="e.g., Japan, France, Indonesia")
+
+        d1, d2 = st.columns(2)
+        start_date = d1.date_input("Start Date", value=date.today() + timedelta(days=14))
+        end_date = d2.date_input("End Date", value=date.today() + timedelta(days=18))
+
+        p1, p2, p3 = st.columns(3)
+        budget_level = p1.selectbox("Budget Level", ["budget", "mid-range", "luxury"], index=1)
+        travel_style = p2.selectbox(
+            "Travel Style",
+            ["adventure", "relaxation", "cultural", "foodie", "family", "solo", "romantic"],
+            index=2,
+        )
+        num_travelers = p3.number_input("Travelers", min_value=1, max_value=20, value=2)
+
+        special_requests = st.text_area(
+            "Special Requests (optional)",
+            placeholder="e.g., Vegetarian dining, kid-friendly activities, day trip to Kyoto...",
+        )
+
+        submitted = st.form_submit_button("Create Trip", type="primary", use_container_width=True)
+
+    if submitted:
+        if not destination.strip():
+            st.error("Destination is required.")
+            return
+        if end_date < start_date:
+            st.error("End date must be on or after start date.")
+            return
+
+        num_days = (end_date - start_date).days + 1
+        payload = {
+            "user_id": user_id,
+            "destination": destination.strip(),
+            "country": country.strip() or None,
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "num_days": num_days,
+            "budget_level": budget_level,
+            "travel_style": travel_style,
+            "num_travelers": int(num_travelers),
+            "special_requests": special_requests.strip() or None,
+            "status": "draft",
+        }
+        res = supabase.table("trips").insert(payload).execute()
+        st.session_state["selected_trip_id"] = res.data[0]["id"]
+        st.session_state["page"] = "Trip Detail"
+        st.success("Trip created!")
+        st.rerun()
+
+
+def render_trip_detail(supabase: Client, user_id: str) -> None:
+    """Render trip details, AI generation, regeneration, and day-by-day itinerary."""
+    trip_id = st.session_state.get("selected_trip_id")
+    if not trip_id:
+        st.info("Select a trip from the Dashboard first.")
+        return
+
+    res = (
+        supabase.table("trips")
+        .select("*")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .single()
+        .execute()
+    )
+    trip = res.data
+
+    if st.button("← Back to Dashboard"):
+        st.session_state["page"] = "Dashboard"
+        st.rerun()
+
+    st.title(f"📍 {trip['destination']}" + (f", {trip['country']}" if trip.get("country") else ""))
+    st.caption(
+        f"📅 {trip.get('start_date') or 'Flexible'} → {trip.get('end_date') or 'Flexible'} "
+        f"({trip.get('num_days') or '?'} days) • 💰 {trip.get('budget_level')} • "
+        f"🧭 {trip.get('travel_style')} • 👥 {trip.get('num_travelers', 1)} traveler(s)"
+    )
+
+    if trip.get("special_requests"):
+        st.info(f"**Special Requests:** {trip['special_requests']}")
+
+    days = fetch_itinerary(supabase, trip_id)
+
+    col_gen, col_del = st.columns([3, 1])
+    with col_gen:
+        if not days:
+            if st.button("✨ Generate Itinerary with AI", type="primary", use_container_width=True):
+                with st.spinner("Crafting your personalized itinerary with Google Gemini..."):
+                    try:
+                        ai_result = generate_itinerary_with_gemini(trip)
+                        save_generated_itinerary(supabase, trip_id, ai_result)
+                        st.success("Itinerary generated!")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Generation failed: {exc}")
+        else:
+            with st.expander("🔄 Regenerate Itinerary with Feedback"):
+                feedback = st.text_area(
+                    "What would you like to adjust?",
+                    placeholder="e.g., More outdoor spots, fewer museums, cheaper dining...",
+                )
+                if st.button("Regenerate Now", type="primary"):
+                    with st.spinner("Regenerating itinerary with your feedback..."):
+                        try:
+                            ai_result = generate_itinerary_with_gemini(trip, feedback=feedback)
+                            save_generated_itinerary(supabase, trip_id, ai_result)
+                            st.success("Itinerary updated!")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"Regeneration failed: {exc}")
+
+    with col_del:
+        if st.button("🗑️ Delete Trip", use_container_width=True):
+            supabase.table("trips").delete().eq("id", trip_id).eq("user_id", user_id).execute()
+            st.session_state.pop("selected_trip_id", None)
+            st.session_state["page"] = "Dashboard"
+            st.success("Trip deleted.")
+            st.rerun()
+
+    if days:
+        st.divider()
+        st.subheader("🗓️ Day-by-Day Itinerary")
+        tabs = st.tabs([f"Day {d['day_number']}" for d in days])
+
+        for tab, day in zip(tabs, days):
+            with tab:            with tab:
+                day_title = day.get("title") or f"Day {day['day_number']}"
+                st.markdown(f"### {day_title}")
+                if day.get("summary"):
+                    st.write(f"*{day['summary']}*")
+
+                for act in day.get("activities", []):
+                    slot = act.get("time_slot") or "morning"
+                    cat = act.get("category") or "attraction"
+                    time_range = " – ".join(
+                        [t for t in [act.get("start_time"), act.get("end_time")] if t]
+                    )
+                    cost = (
+                        f"💵 {act['estimated_cost']} {act.get('currency', 'USD')}"
+                        if act.get("estimated_cost") is not None
+                        else ""
+                    )
+                    loc = act.get("location_name") or ""
+                    if act.get("location_address"):
+                        loc = f"{loc} ({act['location_address']})" if loc else act["location_address"]
+
+                    st.markdown(
+                        f"""
+                        <div class="activity-card">
+                            <div>
+                                <span class="badge badge-{slot}">{slot.upper()}</span>
+                                <span class="badge badge-cat">{cat.upper()}</span>
+                                <span style="color:#64748b;font-size:0.85rem;">{time_range}</span>
+                            </div>
+                            <h4 style="margin:0.5rem 0 0.25rem 0;color:#0f172a;">{act.get('title')}</h4>
+                            <p style="margin:0 0 0.5rem 0;color:#475569;font-size:0.92rem;">{act.get('description') or ''}</p>
+                            <div style="font-size:0.85rem;color:#334155;">
+                                {f'📍 {loc} &nbsp;&nbsp;' if loc else ''}{cost}
+                            </div>
+                            {f'<div style="margin-top:0.5rem;padding:0.4rem 0.6rem;background:#f8fafc;border-radius:6px;font-size:0.82rem;color:#475569;">💡 {act["notes"]}</div>' if act.get("notes") else ''}
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+
+# ── Main Router ──────────────────────────────────────────────────────────────
+
+
+def main() -> None:
+    user = st.session_state.get("user")
+    if not user:
+        render_auth_page()
+        return
+
+    supabase = get_supabase()
+    user_id = str(user.id)
+
+    with st.sidebar:
+        st.title("✈️ TripCraft AI")
+        display_name = (user.user_metadata or {}).get("full_name") or user.email
+        st.caption(f"Signed in as **{display_name}**")
+        st.divider()
+
+        current_page = st.session_state.get("page", "Dashboard")
+        nav_options = ["Dashboard", "Plan New Trip"]
+        if st.session_state.get("selected_trip_id"):
+            nav_options.append("Trip Detail")
+
+        choice = st.radio(
+            "Navigation",
+            nav_options,
+            index=nav_options.index(current_page) if current_page in nav_options else 0,
+        )
+        if choice != current_page:
+            st.session_state["page"] = choice
+            st.rerun()
+
+        st.divider()
+        if st.button("Sign Out", use_container_width=True):
+            try:
+                supabase.auth.sign_out()
+            except Exception:
+                pass
+            st.session_state.clear()
+            st.rerun()
+
+    page = st.session_state.get("page", "Dashboard")
+    if page == "Dashboard":
+        render_dashboard(supabase, user_id)
+    elif page == "Plan New Trip":
+        render_trip_builder(supabase, user_id)
+    elif page == "Trip Detail":
+        render_trip_detail(supabase, user_id)
+
+
+if __name__ == "__main__":
+    main()
 render_auth_page()
