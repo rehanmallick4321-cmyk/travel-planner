@@ -291,12 +291,12 @@ def render_auth_page() -> None:
                 submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
 
             if submitted:
-            try:
-                supabase = get_supabase()
-                res = supabase.auth.sign_in_with_password({"email": email, "password": password})
-                st.session_state["user"] = res.user
-                st.session_state["session"] = res.session
-                st.success("Welcome back!")
-                st.rerun()
-            except Exception as e:
-                st.error(f"Login failed: {e}")
+                try:
+                    supabase = get_supabase()
+                    res = supabase.auth.sign_in_with_password({"email": email, "password": password})
+                    st.session_state["user"] = res.user
+                    st.session_state["session"] = res.session
+                    st.success("Welcome back!")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Login failed: {e}")
