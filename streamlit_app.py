@@ -65,6 +65,9 @@ st.markdown(
 .activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
     color: #0f172a;
 }
+.stApp button, .stApp button p, .stApp button span, .stApp a[data-testid="stBaseLinkButton-secondary"] p, .stApp a[data-testid="stBaseLinkButton-secondary"] span {
+    color: #0f172a !important;
+}
     </style>
     """,
     unsafe_allow_html=True,
