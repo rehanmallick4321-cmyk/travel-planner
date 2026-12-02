@@ -50,6 +50,14 @@ st.markdown(
     .badge-evening { background: #f3e8ff; color: #6b21a8; }
     .badge-night { background: #e0e7ff; color: #3730a3; }
     .badge-cat { background: #f1f5f9; color: #334155; }
+    .stApp {
+    background-image:
+        linear-gradient(rgba(11, 16, 26, 0.72), rgba(11, 16, 26, 0.82)),
+        url("https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1600&q=80");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}
     </style>
     """,
     unsafe_allow_html=True,
