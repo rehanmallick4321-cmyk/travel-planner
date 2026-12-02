@@ -65,17 +65,22 @@ st.markdown(
 .activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
     color: #0f172a;
 }
-.stApp div[data-testid="stButton"] > button,
+.stApp div[data-testid="stButton"] > button {
+    background-color: #16a34a !important;
+    color: #ffffff !important;
+    border: 1px solid #15803d !important;
+    border-radius: 8px !important;
+}
+
 .stApp div[data-testid="stButton"] > button p,
 .stApp div[data-testid="stButton"] > button span {
-    background-color: #f8fafc !important;
-    color: #0f172a !important;
-    border: 1px solid rgba(15, 23, 42, 0.25) !important;
+    background-color: transparent !important;
+    color: #ffffff !important;
 }
 
 .stApp div[data-testid="stButton"] > button:hover {
-    background-color: #e2e8f0 !important;
-    color: #0f172a !important;
+    background-color: #15803d !important;
+    color: #ffffff !important;
 }
     </style>
     """,
