@@ -369,18 +369,18 @@ def render_auth_page() -> None:
                 except Exception as e:
                     st.error(f"Login failed: {e}")
                     try:
-            oauth_res = get_supabase().auth.sign_in_with_oauth(
-                {
-                    "provider": "google",
-                    "options": {
-                        "redirect_to": "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
-                    },
-                }
-            )
-            if oauth_res and getattr(oauth_res, "url", None):
-                st.link_button("Continue with Google", oauth_res.url, use_container_width=True)
-        except Exception as e:
-            st.error(f"Google button error: {e}")
+                        oauth_res = get_supabase().auth.sign_in_with_oauth(
+                            {
+                                "provider": "google",
+                                "options": {
+                                    "redirect_to": "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
+                                },
+                           }
+                        )
+                        if oauth_res and getattr(oauth_res, "url", None):
+                             st.link_button("Continue with Google", oauth_res.url, use_container_width=True)
+                    except Exception as e:
+                        st.error(f"Google button error: {e}")
                     
 
         with tab_signup:
