@@ -678,6 +678,18 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
 
 
 def main() -> None:
+auth_code = st.query_params.get("code")
+    if auth_code and not st.session_state.get("user"):
+        try:
+            session_res = get_supabase().auth.exchange_code_for_session({"auth_code": auth_code})
+            if session_res and getattr(session_res, "user", None):
+                st.session_state["user"] = session_res.user
+                if getattr(session_res, "session", None):
+                    st.session_state["session"] = session_res.session
+                st.query_params.clear()
+                st.rerun()
+        except Exception as e:
+            st.error(f"Google sign-in failed: {e}")
     user = st.session_state.get("user")
     if not user:
         render_auth_page()
