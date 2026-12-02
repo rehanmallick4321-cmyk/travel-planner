@@ -126,7 +126,7 @@ header[data-testid="stHeader"] {
 .stApp {
     background-color: transparent !important;
     background-image:
-        linear-gradient(rgba(9, 13, 22, 0.38), rgba(15, 23, 42, 0.92)),
+        linear-gradient(rgba(9, 13, 22, 0.22), rgba(15, 23, 42, 0.65)),
         url("https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80") !important;
     background-size: cover !important;
     background-position: center !important;
