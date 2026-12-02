@@ -54,7 +54,7 @@ st.markdown(
     background-color: #0f172a !important;
     background-image:
         linear-gradient(rgba(9, 13, 22, 0.42), rgba(15, 23, 42, 0.88)),
-        url("https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1600&q=80") !important;
+        url("https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80") !important;
     background-size: cover !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
@@ -127,7 +127,7 @@ header[data-testid="stHeader"] {
     background-color: transparent !important;
     background-image:
         linear-gradient(rgba(9, 13, 22, 0.38), rgba(15, 23, 42, 0.92)),
-        url("https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1600&q=80") !important;
+        url("https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80") !important;
     background-size: cover !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
