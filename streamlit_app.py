@@ -586,3 +586,20 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
     for trip in filtered:
         with st.container(border=True):
                  left, right = st.columns([3, 1])
+                 with left:
+                st.subheader(
+                    f"📍 {trip['destination']}"
+                    + (f", {trip['country']}" if trip.get("country") else "")
+                )
+                st.caption(
+                    f"📅 {trip.get('start_date') or 'Flexible'} → {trip.get('end_date') or 'Flexible'} "
+                    f"• {trip.get('num_days') or '?'} days • "
+                    f"💰 {trip.get('budget_level', 'mid-range')} • "
+                    f"🧭 {trip.get('travel_style', 'cultural')} • "
+                    f"Status: **{trip.get('status', 'draft').upper()}**"
+                )
+            with right:
+                if st.button("Open Trip", key=f"open_{trip['id']}", use_container_width=True):
+                    st.session_state["selected_trip_id"] = trip["id"]
+                    st.session_state["page"] = "Trip Detail"
+                    st.rerun()
