@@ -50,19 +50,24 @@ st.markdown(
     .badge-evening { background: #f3e8ff; color: #6b21a8; }
     .badge-night { background: #e0e7ff; color: #3730a3; }
     .badge-cat { background: #f1f5f9; color: #334155; }
-   html, body, [data-testid="stAppViewContainer"] {
+  html, body, [data-testid="stAppViewContainer"] {
     background-color: #0f172a !important;
+    background-image:
+        linear-gradient(rgba(9, 13, 22, 0.42), rgba(15, 23, 42, 0.88)),
+        url("https://images.unsplash.com/photo-1464822759823-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-attachment: scroll !important;
     color: #f8fafc !important;
 }
 
-.stApp {
+.stApp,
+section[data-testid="stMain"],
+.stMainBlockContainer,
+.block-container {
+    background: transparent !important;
     background-color: transparent !important;
-    background-image:
-        linear-gradient(rgba(9, 13, 22, 0.38), rgba(15, 23, 42, 0.92)),
-        url("https://images.unsplash.com/photo-1464822759823-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80");
-    background-size: cover;
-    background-position: center;
-    background-attachment: scroll;
 }
 .stApp, .stApp p, .stApp label, .stApp span, .stMarkdown, h1, h2, h3 {
     color: #f8fafc;
@@ -70,8 +75,6 @@ st.markdown(
 
 .activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
     color: #0f172a;
-}
-: #ffffff !important;
 }
 
 /* Frosted dark-glass "Filter by status" box & inputs */
