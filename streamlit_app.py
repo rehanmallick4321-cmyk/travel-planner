@@ -123,6 +123,16 @@ section[data-testid="stSidebar"] > div {
 header[data-testid="stHeader"] {
     background-color: rgba(15, 23, 42, 0.55) !important;
 }
+.stApp {
+    background-color: transparent !important;
+    background-image:
+        linear-gradient(rgba(9, 13, 22, 0.38), rgba(15, 23, 42, 0.92)),
+        url("https://images.unsplash.com/photo-1464822759823-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-attachment: scroll !important;
+}
     </style>
     """,
     unsafe_allow_html=True,
