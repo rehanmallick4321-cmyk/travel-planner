@@ -52,8 +52,8 @@ st.markdown(
     .badge-cat { background: #f1f5f9; color: #334155; }
     .stApp {
     background-image:
-        linear-gradient(rgba(11, 16, 26, 0.72), rgba(11, 16, 26, 0.82)),
-        url("https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1600&q=80");
+        linear-gradient(rgba(9, 13, 22, 0.84), rgba(9, 13, 22, 0.90)),
+        url("https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80");
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
