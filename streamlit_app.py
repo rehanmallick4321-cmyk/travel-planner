@@ -54,7 +54,7 @@ st.markdown(
     background-color: #0f172a !important;
     background-image:
         linear-gradient(rgba(9, 13, 22, 0.42), rgba(15, 23, 42, 0.88)),
-        url("https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80") !important;
+        url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
     background-size: cover !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
@@ -126,8 +126,8 @@ header[data-testid="stHeader"] {
 .stApp {
     background-color: transparent !important;
     background-image:
-        linear-gradient(rgba(9, 13, 22, 0.22), rgba(15, 23, 42, 0.65)),
-        url("https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80") !important;
+        linear-gradient(rgba(9, 13, 22, 0.35), rgba(15, 23, 42, 0.72)),
+        url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
     background-size: cover !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
