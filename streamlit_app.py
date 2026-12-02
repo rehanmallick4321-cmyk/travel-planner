@@ -21,41 +21,6 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    /* 1. Starry mountain background + dark slate fallback (works on PC & Mobile Light/Dark mode) */
-    html, body, [data-testid="stAppViewContainer"], .stApp {
-        background-color: #0f172a !important;
-        background-image:
-            linear-gradient(180deg, rgba(9, 13, 22, 0.45) 0%, rgba(15, 23, 42, 0.90) 100%),
-            url("https://images.unsplash.com/photo-1464822759823-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80") !important;
-        background-size: cover !important;
-        background-position: center !important;
-        background-repeat: no-repeat !important;
-        background-attachment: scroll !important;
-        color: #f8fafc !important;
-    }
-
-    section[data-testid="stMain"],
-    .stMainBlockContainer,
-    .block-container {
-        background: transparent !important;
-        background-color: transparent !important;
-    }
-
-    /* 2. Global crisp white text across main view */
-    .stApp, .stApp p, .stApp label, .stApp span, .stMarkdown, h1, h2, h3,
-    [data-testid="stMetricValue"], [data-testid="stMetricLabel"] {
-        color: #f8fafc !important;
-    }
-
-    /* 3. Frosted dark-glass cards for bordered trip containers (prevents white-on-white on mobile) */
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: rgba(15, 23, 42, 0.62) !important;
-        backdrop-filter: blur(8px) !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-        border-radius: 14px !important;
-    }
-
-    /* 4. Light activity cards with dark text */
     .trip-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
@@ -65,15 +30,12 @@ st.markdown(
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
     .activity-card {
-        background: #ffffff !important;
+        background: #ffffff;
         border: 1px solid #e2e8f0;
-        border-left: 4px solid #16a34a;
+        border-left: 4px solid #2563eb;
         border-radius: 12px;
         padding: 1rem 1.25rem;
         margin-bottom: 0.85rem;
-    }
-    .activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
-        color: #0f172a !important;
     }
     .badge {
         display: inline-block;
@@ -83,105 +45,84 @@ st.markdown(
         font-weight: 600;
         margin-right: 0.4rem;
     }
-    .badge-morning { background: #fef3c7; color: #92400e !important; }
-    .badge-afternoon { background: #e0f2fe; color: #075985 !important; }
-    .badge-evening { background: #f3e8ff; color: #6b21a8 !important; }
-    .badge-night { background: #e0e7ff; color: #3730a3 !important; }
-    .badge-cat { background: #f1f5f9; color: #334155 !important; }
+    .badge-morning { background: #fef3c7; color: #92400e; }
+    .badge-afternoon { background: #e0f2fe; color: #075985; }
+    .badge-evening { background: #f3e8ff; color: #6b21a8; }
+    .badge-night { background: #e0e7ff; color: #3730a3; }
+    .badge-cat { background: #f1f5f9; color: #334155; }
+  html, body, [data-testid="stAppViewContainer"] {
+    background-color: #0f172a !important;
+    background-image:
+        linear-gradient(rgba(9, 13, 22, 0.42), rgba(15, 23, 42, 0.88)),
+        url("https://images.unsplash.com/photo-1464822759823-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-attachment: scroll !important;
+    color: #f8fafc !important;
+}
 
-    /* 5. Emerald green buttons ("Open Trip", "Sign Out", "Create Trip", etc.) */
-    .stApp div[data-testid="stButton"] > button,
-    .stApp div[data-testid="stFormSubmitButton"] > button,
-    .stApp a[data-testid="stBaseLinkButton-secondary"],
-    section[data-testid="stSidebar"] div[data-testid="stButton"] > button {
-        background-color: #16a34a !important;
-        color: #ffffff !important;
-        border: 1px solid #15803d !important;
-        border-radius: 8px !important;
-    }
+.stApp,
+section[data-testid="stMain"],
+.stMainBlockContainer,
+.block-container {
+    background: transparent !important;
+    background-color: transparent !important;
+}
+.stApp, .stApp p, .stApp label, .stApp span, .stMarkdown, h1, h2, h3 {
+    color: #f8fafc;
+}
 
-    .stApp div[data-testid="stButton"] > button p,
-    .stApp div[data-testid="stButton"] > button span,
-    .stApp div[data-testid="stFormSubmitButton"] > button p,
-    .stApp div[data-testid="stFormSubmitButton"] > button span,
-    .stApp a[data-testid="stBaseLinkButton-secondary"] p,
-    .stApp a[data-testid="stBaseLinkButton-secondary"] span,
-    section[data-testid="stSidebar"] div[data-testid="stButton"] > button p,
-    section[data-testid="stSidebar"] div[data-testid="stButton"] > button span {
-        background-color: transparent !important;
-        color: #ffffff !important;
-    }
+.activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
+    color: #0f172a;
+}
 
-    .stApp div[data-testid="stButton"] > button:hover,
-    .stApp div[data-testid="stFormSubmitButton"] > button:hover,
-    .stApp a[data-testid="stBaseLinkButton-secondary"]:hover,
-    section[data-testid="stSidebar"] div[data-testid="stButton"] > button:hover {
-        background-color: #15803d !important;
-        color: #ffffff !important;
-    }
+/* Frosted dark-glass "Filter by status" box & inputs */
+.stApp div[data-baseweb="select"] > div,
+.stApp div[data-baseweb="input"] > div,
+.stApp input,
+.stApp textarea {
+    background-color: rgba(15, 23, 42, 0.72) !important;
+    backdrop-filter: blur(8px) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    border-radius: 8px !important;
+}
 
-    /* 6. Frosted dark-glass "Filter by status" dropdown & all form inputs */
-    .stApp div[data-baseweb="select"] > div,
-    .stApp div[data-baseweb="input"] > div,
-    .stApp div[data-baseweb="base-input"],
-    .stApp input,
-    .stApp textarea {
-        background-color: rgba(15, 23, 42, 0.75) !important;
-        backdrop-filter: blur(8px) !important;
-        color: #f8fafc !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
-        border-radius: 8px !important;
-    }
+.stApp div[data-baseweb="select"] span,
+.stApp div[data-baseweb="select"] div,
+.stApp div[data-baseweb="select"] svg {
+    background-color: transparent !important;
+    color: #f8fafc !important;
+    fill: #f8fafc !important;
+}
 
-    .stApp input::placeholder,
-    .stApp textarea::placeholder {
-        color: #cbd5e1 !important;
-        opacity: 1 !important;
-    }
+/* Matching frosted dark dropdown popup ("all", "draft", "generated", "saved") */
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] ul,
+ul[role="listbox"],
+li[role="option"] {
+    background-color: rgba(15, 23, 42, 0.92) !important;
+    color: #f8fafc !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+}
 
-    .stApp div[data-baseweb="select"] span,
-    .stApp div[data-baseweb="select"] div,
-    .stApp div[data-baseweb="select"] svg {
-        background-color: transparent !important;
-        color: #f8fafc !important;
-        fill: #f8fafc !important;
-    }
+li[role="option"]:hover,
+li[role="option"][aria-selected="true"] {
+    background-color: rgba(22, 163, 74, 0.35) !important;
+    color: #ffffff !important;
+}
 
-    /* 7. Frosted dark dropdown popup menu ("all", "draft", "generated", "saved") */
-    div[data-baseweb="popover"],
-    div[data-baseweb="popover"] > div,
-    div[data-baseweb="popover"] ul,
-    ul[role="listbox"],
-    li[role="option"] {
-        background-color: rgba(15, 23, 42, 0.95) !important;
-        color: #f8fafc !important;
-        border-color: rgba(255, 255, 255, 0.15) !important;
-    }
+/* Matching dark-glass sidebar & transparent top header */
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] > div {
+    background-color: rgba(15, 23, 42, 0.85) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
 
-    li[role="option"]:hover,
-    li[role="option"][aria-selected="true"] {
-        background-color: rgba(22, 163, 74, 0.40) !important;
-        color: #ffffff !important;
-    }
-
-    /* 8. Dark-glass sidebar & top header (fixes white mobile header bar) */
-    section[data-testid="stSidebar"],
-    section[data-testid="stSidebar"] > div {
-        background-color: rgba(15, 23, 42, 0.90) !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
-    }
-
-    header[data-testid="stHeader"],
-    [data-testid="stToolbar"] {
-        background-color: rgba(15, 23, 42, 0.65) !important;
-        color: #f8fafc !important;
-    }
-
-    header[data-testid="stHeader"] svg,
-    header[data-testid="stHeader"] button {
-        color: #f8fafc !important;
-        fill: #f8fafc !important;
-    }
+header[data-testid="stHeader"] {
+    background-color: rgba(15, 23, 42, 0.55) !important;
+}
     </style>
     """,
     unsafe_allow_html=True,
@@ -203,8 +144,6 @@ def get_secret(key: str, default: str = "", cache: bool = True) -> str:
 
         load_dotenv()
     return os.getenv(key, default).strip()
-
-
 @st.cache_data(ttl=86400, max_entries=300)
 def fetch_place_photo(place_name: str, destination: str = "") -> str | None:
     """Fetch a thumbnail photo URL for a landmark/place from Wikipedia/Wikimedia."""
@@ -244,7 +183,6 @@ def fetch_place_photo(place_name: str, destination: str = "") -> str | None:
             continue
 
     return None
-
 
 @st.cache_data(ttl=3600)
 def _cached_config_value(key: str, default: str = "") -> str:
@@ -496,19 +434,12 @@ def render_auth_page() -> None:
                 except Exception as e:
                     st.error(f"Login failed: {e}")
             try:
-                oauth_res = get_supabase().auth.sign_in_with_oauth(
-                    {
-                        "provider": "google",
-                        "options": {
-                            "redirect_to": "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
-                        },
-                    }
-                )
+                oauth_res = get_supabase().auth.sign_in_with_oauth({"provider": "google", "options": {"redirect_to": "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"}})
                 if oauth_res and getattr(oauth_res, "url", None):
                     st.link_button("Continue with Google", oauth_res.url, use_container_width=True)
             except Exception as e:
                 st.error(f"Google button error: {e}")
-
+           
         with tab_signup:
             with st.form("signup_form"):
                 full_name = st.text_input("Full Name", placeholder="Jane Doe")
@@ -584,7 +515,7 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
     filtered = trips if status_filter == "all" else [t for t in trips if t.get("status") == status_filter]
 
     for trip in filtered:
-       with st.container(border=True):
+        with st.container(border=True):
             left, right = st.columns([3, 1])
             with left:
                 st.subheader(
@@ -603,3 +534,278 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
                     st.session_state["selected_trip_id"] = trip["id"]
                     st.session_state["page"] = "Trip Detail"
                     st.rerun()
+
+
+def render_trip_builder(supabase: Client, user_id: str) -> None:
+    """Render the smart trip builder form."""
+    st.title("✨ Plan a New Trip")
+
+    with st.form("trip_builder_form"):
+        col1, col2 = st.columns(2)
+        destination = col1.text_input(
+            "Destination City / Region *", placeholder="e.g., Tokyo, Paris, Bali"
+        )
+        country = col2.text_input("Country", placeholder="e.g., Japan, France, Indonesia")
+
+        d1, d2 = st.columns(2)
+        start_date = d1.date_input("Start Date", value=date.today() + timedelta(days=14))
+        end_date = d2.date_input("End Date", value=date.today() + timedelta(days=18))
+
+        p1, p2, p3 = st.columns(3)
+        budget_level = p1.selectbox("Budget Level", ["budget", "mid-range", "luxury"], index=1)
+        travel_style = p2.selectbox(
+            "Travel Style",
+            ["adventure", "relaxation", "cultural", "foodie", "family", "solo", "romantic"],
+            index=2,
+        )
+        num_travelers = p3.number_input("Travelers", min_value=1, max_value=20, value=2)
+
+        special_requests = st.text_area(
+            "Special Requests (optional)",
+            placeholder="e.g., Vegetarian dining, kid-friendly activities, day trip to Kyoto...",
+        )
+
+        submitted = st.form_submit_button("Create Trip", type="primary", use_container_width=True)
+
+    if submitted:
+        if not destination.strip():
+            st.error("Destination is required.")
+            return
+        if end_date < start_date:
+            st.error("End date must be on or after start date.")
+            return
+
+        num_days = (end_date - start_date).days + 1
+        payload = {
+            "user_id": user_id,
+            "destination": destination.strip(),
+            "country": country.strip() or None,
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "num_days": num_days,
+            "budget_level": budget_level,
+            "travel_style": travel_style,
+            "num_travelers": int(num_travelers),
+            "special_requests": special_requests.strip() or None,
+            "status": "draft",
+        }
+        res = supabase.table("trips").insert(payload).execute()
+        st.session_state["selected_trip_id"] = res.data[0]["id"]
+        st.session_state["page"] = "Trip Detail"
+        st.success("Trip created!")
+        st.rerun()
+
+
+def render_trip_detail(supabase: Client, user_id: str) -> None:
+    """Render trip details, AI generation, regeneration, and day-by-day itinerary."""
+    trip_id = st.session_state.get("selected_trip_id")
+    if not trip_id:
+        st.info("Select a trip from the Dashboard first.")
+        return
+
+    res = (
+        supabase.table("trips")
+        .select("*")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .single()
+        .execute()
+    )
+    trip = res.data
+
+    if st.button("← Back to Dashboard"):
+        st.session_state["page"] = "Dashboard"
+        st.rerun()
+
+    st.title(
+        f"📍 {trip['destination']}" + (f", {trip['country']}" if trip.get("country") else "")
+    )
+    st.caption(
+        f"📅 {trip.get('start_date') or 'Flexible'} → {trip.get('end_date') or 'Flexible'} "
+        f"({trip.get('num_days') or '?'} days) • 💰 {trip.get('budget_level')} • "
+        f"🧭 {trip.get('travel_style')} • 👥 {trip.get('num_travelers', 1)} traveler(s)"
+    )
+
+    if trip.get("special_requests"):
+        st.info(f"**Special Requests:** {trip['special_requests']}")
+
+    access_token = st.session_state["session"].access_token
+    days = fetch_itinerary(trip_id, access_token)
+
+    col_gen, col_del = st.columns([3, 1])
+    with col_gen:
+        if not days:
+            if st.button("✨ Generate Itinerary with AI", type="primary", use_container_width=True):
+                with st.spinner("Crafting your personalized itinerary..."):
+                    try:
+                        ai_result = generate_itinerary_with_gemini(trip)
+                        save_generated_itinerary(supabase, trip_id, ai_result)
+                        st.success("Itinerary generated!")
+                        st.rerun()
+                    except Exception as exc:
+                        quota_msg = _format_quota_error(exc)
+                        if quota_msg:
+                            st.warning(quota_msg)
+                        else:
+                            st.error(f"Generation failed: {exc}")
+        else:
+            with st.expander("🔄 Regenerate Itinerary with Feedback"):
+                feedback = st.text_area(
+                    "What would you like to adjust?",
+                    placeholder="e.g., More outdoor spots, fewer museums, cheaper dining...",
+                )
+                if st.button("Regenerate Now", type="primary"):
+                    with st.spinner("Regenerating itinerary with your feedback..."):
+                        try:
+                            ai_result = generate_itinerary_with_gemini(trip, feedback=feedback)
+                            save_generated_itinerary(supabase, trip_id, ai_result)
+                            st.success("Itinerary updated!")
+                            st.rerun()
+                        except Exception as exc:
+                            quota_msg = _format_quota_error(exc)
+                            if quota_msg:
+                                st.warning(quota_msg)
+                            else:
+                                st.error(f"Regeneration failed: {exc}")
+
+    with col_del:
+        if st.button("🗑️ Delete Trip", use_container_width=True):
+            supabase.table("trips").delete().eq("id", trip_id).eq("user_id", user_id).execute()
+            st.session_state.pop("selected_trip_id", None)
+            st.session_state["page"] = "Dashboard"
+            st.success("Trip deleted.")
+            st.rerun()
+
+    if days:
+        st.divider()
+        st.subheader("🗓️ Day-by-Day Itinerary")
+        tabs = st.tabs([f"Day {d['day_number']}" for d in days])
+
+        for tab, day in zip(tabs, days):
+            with tab:
+                day_title = day.get("title") or f"Day {day['day_number']}"
+                st.markdown(f"### {day_title}")
+                if day.get("summary"):
+                    st.write(f"*{day['summary']}*")
+
+                for act in day.get("activities", []):
+                    slot = act.get("time_slot") or "morning"
+                    cat = act.get("category") or "attraction"
+                    time_range = " – ".join(
+                        [t for t in [act.get("start_time"), act.get("end_time")] if t]
+                    )
+                    cost = (
+                        f"💵 {act['estimated_cost']} {act.get('currency', 'USD')}"
+                        if act.get("estimated_cost") is not None
+                        else ""
+                    )
+                    loc = act.get("location_name") or ""
+                    if act.get("location_address"):
+                        loc = (
+                            f"{loc} ({act['location_address']})"
+                            if loc
+                            else act["location_address"]
+                        )
+                    photo_url = None
+                    if cat in {"attraction", "culture", "nature", "entertainment"}:
+                        photo_url = fetch_place_photo(
+                            act.get("location_name") or act.get("title") or "",
+                            trip.get("destination") or "",
+                        )
+
+                    photo_html = (
+                        f'<img src="{photo_url}" alt="{act.get("title", "Place")}" '
+                        f'style="width:100%;max-height:360px;object-fit:contain;background:#f8fafc;border-radius:8px;margin-bottom:0.65rem;" />'
+                        if photo_url
+                        else ""
+                    )
+                    card_html = "".join(
+                        [
+                            '<div class="activity-card">',
+                            photo_html,
+                            "<div>",
+                            f'<span class="badge badge-{slot}">{slot.upper()}</span>',
+                            f'<span class="badge badge-cat">{cat.upper()}</span>',
+                            f'<span style="color:#64748b;font-size:0.85rem;">{time_range}</span>',
+                            "</div>",
+                            f'<h4 style="margin:0.5rem 0 0.25rem 0;color:#0f172a;">{act.get("title")}</h4>',
+                            f'<p style="margin:0 0 0.5rem 0;color:#475569;font-size:0.92rem;">{act.get("description") or ""}</p>',
+                            '<div style="font-size:0.85rem;color:#334155;">',
+                            f"📍 {loc} &nbsp;&nbsp;" if loc else "",
+                            f"{cost}",
+                            "</div>",
+                            (
+                                f'<div style="margin-top:0.5rem;padding:0.4rem 0.6rem;background:#f8fafc;border-radius:6px;font-size:0.82rem;color:#475569;">💡 {act["notes"]}</div>'
+                                if act.get("notes")
+                                else ""
+                            ),
+                            "</div>",
+                        ]
+                    )
+                    st.markdown(card_html, unsafe_allow_html=True)
+
+
+# ── Main Router ──────────────────────────────────────────────────────────────
+
+
+def main() -> None:
+    auth_code = st.query_params.get("code")
+    if auth_code and not st.session_state.get("user"):
+        try:
+            session_res = get_supabase().auth.exchange_code_for_session({"auth_code": auth_code})
+            if session_res and getattr(session_res, "user", None):
+                st.session_state["user"] = session_res.user
+                if getattr(session_res, "session", None):
+                    st.session_state["session"] = session_res.session
+                st.query_params.clear()
+                st.rerun()
+        except Exception as e:
+            st.error(f"Google sign-in failed: {e}")
+    user = st.session_state.get("user")
+    if not user:
+        render_auth_page()
+        return
+
+    supabase = get_supabase()
+    user_id = str(user.id)
+
+    with st.sidebar:
+        st.title("✈️ TripCraft AI")
+        display_name = (user.user_metadata or {}).get("full_name") or user.email
+        st.caption(f"Signed in as **{display_name}**")
+        st.divider()
+
+        current_page = st.session_state.get("page", "Dashboard")
+        nav_options = ["Dashboard", "Plan New Trip"]
+        if st.session_state.get("selected_trip_id"):
+            nav_options.append("Trip Detail")
+
+        choice = st.radio(
+            "Navigation",
+            nav_options,
+            index=nav_options.index(current_page) if current_page in nav_options else 0,
+        )
+        if choice != current_page:
+            st.session_state["page"] = choice
+            st.rerun()
+
+        st.divider()
+        if st.button("Sign Out", use_container_width=True):
+            try:
+                supabase.auth.sign_out()
+            except Exception:
+                pass
+            st.session_state.clear()
+            st.rerun()
+
+    page = st.session_state.get("page", "Dashboard")
+    if page == "Dashboard":
+        render_dashboard(supabase, user_id)
+    elif page == "Plan New Trip":
+        render_trip_builder(supabase, user_id)
+    elif page == "Trip Detail":
+        render_trip_detail(supabase, user_id)
+
+
+if __name__ == "__main__":
+    main()
