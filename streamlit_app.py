@@ -65,7 +65,8 @@ st.markdown(
 .activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
     color: #0f172a;
 }
-.stApp div[data-testid="stButton"] > button {
+.stApp div[data-testid="stButton"] > button,
+.stApp a[data-testid="stBaseLinkButton-secondary"] {
     background-color: #16a34a !important;
     color: #ffffff !important;
     border: 1px solid #15803d !important;
@@ -73,14 +74,31 @@ st.markdown(
 }
 
 .stApp div[data-testid="stButton"] > button p,
-.stApp div[data-testid="stButton"] > button span {
+.stApp div[data-testid="stButton"] > button span,
+.stApp a[data-testid="stBaseLinkButton-secondary"] p,
+.stApp a[data-testid="stBaseLinkButton-secondary"] span {
     background-color: transparent !important;
     color: #ffffff !important;
 }
 
-.stApp div[data-testid="stButton"] > button:hover {
+.stApp div[data-testid="stButton"] > button:hover,
+.stApp a[data-testid="stBaseLinkButton-secondary"]:hover {
     background-color: #15803d !important;
+}
+
+.stApp div[data-baseweb="select"] > div,
+.stApp div[data-baseweb="input"] > div,
+.stApp input,
+.stApp textarea {
+    background-color: #16a34a !important;
     color: #ffffff !important;
+    border-color: #15803d !important;
+}
+
+.stApp div[data-baseweb="select"] span,
+.stApp div[data-baseweb="select"] svg {
+    color: #ffffff !important;
+    fill: #ffffff !important;
 }
     </style>
     """,
