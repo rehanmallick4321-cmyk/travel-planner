@@ -4,7 +4,8 @@ from datetime import date, timedelta
 import json
 import os
 import re
-
+import urllib.parse
+import urllib.request
 import streamlit as st
 from supabase import Client, create_client
 
@@ -70,7 +71,45 @@ def get_secret(key: str, default: str = "", cache: bool = True) -> str:
 
         load_dotenv()
     return os.getenv(key, default).strip()
+@st.cache_data(ttl=86400, max_entries=300)
+def fetch_place_photo(place_name: str, destination: str = "") -> str | None:
+    """Fetch a thumbnail photo URL for a landmark/place from Wikipedia/Wikimedia."""
+    if not place_name:
+        return None
 
+    queries = [f"{place_name} {destination}".strip(), place_name.strip()]
+    headers = {"User-Agent": "TripCraftAI/1.0 (Streamlit Travel Planner)"}
+
+    for q in queries:
+        try:
+            search_url = (
+                "https://en.wikipedia.org/w/api.php?"
+                + urllib.parse.urlencode(
+                    {
+                        "action": "query",
+                        "generator": "search",
+                        "gsrsearch": q,
+                        "gsrlimit": 1,
+                        "prop": "pageimages",
+                        "piprop": "thumbnail",
+                        "pithumbsize": 600,
+                        "format": "json",
+                    }
+                )
+            )
+            req = urllib.request.Request(search_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+
+            pages = data.get("query", {}).get("pages", {})
+            for page in pages.values():
+                thumb = page.get("thumbnail", {}).get("source")
+                if thumb:
+                    return thumb
+        except Exception:
+            continue
+
+    return None
 
 @st.cache_data(ttl=3600)
 def _cached_config_value(key: str, default: str = "") -> str:
@@ -588,10 +627,23 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                             if loc
                             else act["location_address"]
                         )
+                    photo_url = None
+                    if cat in {"attraction", "culture", "nature", "entertainment"}:
+                        photo_url = fetch_place_photo(
+                            act.get("location_name") or act.get("title") or "",
+                            trip.get("destination") or "",
+                        )
 
+                    photo_html = (
+                        f'<img src="{photo_url}" alt="{act.get("title", "Place")}" '
+                        f'style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:0.65rem;" />'
+                        if photo_url
+                        else ""
+                    )
                     st.markdown(
                         f"""
                         <div class="activity-card">
+                        {photo_html}
                             <div>
                                 <span class="badge badge-{slot}">{slot.upper()}</span>
                                 <span class="badge badge-cat">{cat.upper()}</span>
