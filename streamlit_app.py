@@ -65,7 +65,16 @@ st.markdown(
 .activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
     color: #0f172a;
 }
-.stApp button, .stApp button p, .stApp button span, .stApp a[data-testid="stBaseLinkButton-secondary"] p, .stApp a[data-testid="stBaseLinkButton-secondary"] span {
+.stApp div[data-testid="stButton"] > button,
+.stApp div[data-testid="stButton"] > button p,
+.stApp div[data-testid="stButton"] > button span {
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1px solid rgba(15, 23, 42, 0.25) !important;
+}
+
+.stApp div[data-testid="stButton"] > button:hover {
+    background-color: #e2e8f0 !important;
     color: #0f172a !important;
 }
     </style>
