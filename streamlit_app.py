@@ -584,9 +584,9 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
     filtered = trips if status_filter == "all" else [t for t in trips if t.get("status") == status_filter]
 
     for trip in filtered:
-        with st.container(border=True):
-                 left, right = st.columns([3, 1])
-                 with left:
+       with st.container(border=True):
+            left, right = st.columns([3, 1])
+            with left:
                 st.subheader(
                     f"📍 {trip['destination']}"
                     + (f", {trip['country']}" if trip.get("country") else "")
