@@ -65,40 +65,54 @@ st.markdown(
 .activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
     color: #0f172a;
 }
-.stApp div[data-testid="stButton"] > button,
-.stApp a[data-testid="stBaseLinkButton-secondary"] {
-    background-color: #16a34a !important;
-    color: #ffffff !important;
-    border: 1px solid #15803d !important;
-    border-radius: 8px !important;
+: #ffffff !important;
 }
 
-.stApp div[data-testid="stButton"] > button p,
-.stApp div[data-testid="stButton"] > button span,
-.stApp a[data-testid="stBaseLinkButton-secondary"] p,
-.stApp a[data-testid="stBaseLinkButton-secondary"] span {
-    background-color: transparent !important;
-    color: #ffffff !important;
-}
-
-.stApp div[data-testid="stButton"] > button:hover,
-.stApp a[data-testid="stBaseLinkButton-secondary"]:hover {
-    background-color: #15803d !important;
-}
-
+/* Frosted dark-glass "Filter by status" box & inputs */
 .stApp div[data-baseweb="select"] > div,
 .stApp div[data-baseweb="input"] > div,
 .stApp input,
 .stApp textarea {
-    background-color: #16a34a !important;
-    color: #ffffff !important;
-    border-color: #15803d !important;
+    background-color: rgba(15, 23, 42, 0.72) !important;
+    backdrop-filter: blur(8px) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    border-radius: 8px !important;
 }
 
 .stApp div[data-baseweb="select"] span,
+.stApp div[data-baseweb="select"] div,
 .stApp div[data-baseweb="select"] svg {
+    background-color: transparent !important;
+    color: #f8fafc !important;
+    fill: #f8fafc !important;
+}
+
+/* Matching frosted dark dropdown popup ("all", "draft", "generated", "saved") */
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] ul,
+ul[role="listbox"],
+li[role="option"] {
+    background-color: rgba(15, 23, 42, 0.92) !important;
+    color: #f8fafc !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+li[role="option"]:hover,
+li[role="option"][aria-selected="true"] {
+    background-color: rgba(22, 163, 74, 0.35) !important;
     color: #ffffff !important;
-    fill: #ffffff !important;
+}
+
+/* Matching dark-glass sidebar & transparent top header */
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] > div {
+    background-color: rgba(15, 23, 42, 0.85) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+header[data-testid="stHeader"] {
+    background-color: rgba(15, 23, 42, 0.55) !important;
 }
     </style>
     """,
