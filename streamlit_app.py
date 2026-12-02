@@ -127,11 +127,35 @@ header[data-testid="stHeader"] {
     background-color: transparent !important;
     background-image:
         linear-gradient(rgba(9, 13, 22, 0.38), rgba(15, 23, 42, 0.92)),
-        url("https://images.unsplash.com/photo-1464822759823-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80") !important;
+        url("https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1600&q=80") !important;
     background-size: cover !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
     background-attachment: scroll !important;
+}
+/* Transparent text wrappers & consistent crisp readability in both Light and Dark mode */
+.stApp,
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] *,
+.stApp [data-testid="stText"],
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stWidgetLabel"] *,
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stMetricValue"],
+.stApp [data-testid="stMetricLabel"],
+.stApp [data-testid="stTabs"] button,
+.stApp [data-testid="stForm"],
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp p, .stApp span, .stApp label {
+    background-color: transparent !important;
+    color: #f8fafc !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75) !important;
+}
+
+/* Keep light activity cards readable with dark text */
+.stApp .activity-card,
+.stApp .activity-card * {
+    color: #0f172a !important;
+    text-shadow: none !important;
 }
     </style>
     """,
