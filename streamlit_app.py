@@ -636,7 +636,7 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
 
                     photo_html = (
                         f'<img src="{photo_url}" alt="{act.get("title", "Place")}" '
-                        f'style="width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:0.65rem;" />'
+                        f'style="width:100%;max-height:360px;object-fit:contain;background:#f8fafc;border-radius:8px;margin-bottom:0.65rem;" />'
                         if photo_url
                         else ""
                     )
