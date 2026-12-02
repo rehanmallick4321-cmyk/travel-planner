@@ -585,4 +585,4 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
 
     for trip in filtered:
         with st.container(border=True):
-            left, right = st.columns([3, 1
+                 left, right = st.columns([3, 1])
