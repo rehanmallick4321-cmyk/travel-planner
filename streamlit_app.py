@@ -678,7 +678,7 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
 
 
 def main() -> None:
-auth_code = st.query_params.get("code")
+    auth_code = st.query_params.get("code")
     if auth_code and not st.session_state.get("user"):
         try:
             session_res = get_supabase().auth.exchange_code_for_session({"auth_code": auth_code})
