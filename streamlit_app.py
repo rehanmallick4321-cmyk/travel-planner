@@ -54,7 +54,7 @@ st.markdown(
     background-color: #0f172a !important;
     background-image:
         linear-gradient(rgba(9, 13, 22, 0.42), rgba(15, 23, 42, 0.88)),
-        url("https://images.unsplash.com/photo-1464822759823-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80") !important;
+        url("https://user65538.na.imgto.link/public/20261202/186fbd3dfd0b862fa8b597a8-img-0611.avif") !important;
     background-size: cover !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
