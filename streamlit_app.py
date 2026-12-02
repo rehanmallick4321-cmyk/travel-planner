@@ -50,13 +50,17 @@ st.markdown(
     .badge-evening { background: #f3e8ff; color: #6b21a8; }
     .badge-night { background: #e0e7ff; color: #3730a3; }
     .badge-cat { background: #f1f5f9; color: #334155; }
+    html, body, [data-testid="stAppViewContainer"], .stApp {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+}
     .stApp {
     background-image:
         linear-gradient(rgba(9, 13, 22, 0.38), rgba(15, 23, 42, 0.92)),
         url("https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80");
     background-size: cover;
     background-position: center;
-    background-attachment: fixed;
+    background-attachment: scroll;
 }
 .stApp, .stApp p, .stApp label, .stApp span, .stMarkdown, h1, h2, h3 {
     color: #f8fafc;
