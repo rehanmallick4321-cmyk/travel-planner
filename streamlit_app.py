@@ -58,18 +58,30 @@ st.markdown(
 # ── Configuration & Clients ──────────────────────────────────────────────────
 
 
-@st.cache_data(ttl=3600)
-def get_secret(key: str, default: str = "") -> str:
+def get_secret(key: str, default: str = "", cache: bool = True) -> str:
     """Read a secret from st.secrets first, then fall back to environment vars."""
     try:
         if key in st.secrets:
-            return str(st.secrets[key])
+            return str(st.secrets[key]).strip()
     except Exception:
         pass
     if not os.getenv(key):
         from dotenv import load_dotenv
+
         load_dotenv()
-    return os.getenv(key, default)
+    return os.getenv(key, default).strip()
+
+
+@st.cache_data(ttl=3600)
+def _cached_config_value(key: str, default: str = "") -> str:
+    return get_secret(key, default=default, cache=False)
+
+
+def get_config(key: str, default: str = "") -> str:
+    # Read API keys fresh so secret updates apply immediately after reboot
+    if key == "GEMINI_API_KEY":
+        return get_secret(key, default=default, cache=False)
+    return _cached_config_value(key, default=default)
 
 
 @st.cache_resource
@@ -80,8 +92,8 @@ def _base_supabase_client(url: str, key: str) -> Client:
 
 def get_supabase() -> Client:
     """Return a Supabase client authenticated with the user's current session."""
-    url = get_secret("SUPABASE_URL")
-    key = get_secret("SUPABASE_KEY")
+    url = get_config("SUPABASE_URL")
+    key = get_config("SUPABASE_KEY")
     if not url or not key:
         st.error(
             "Missing `SUPABASE_URL` or `SUPABASE_KEY`. "
@@ -97,26 +109,38 @@ def get_supabase() -> Client:
 
 
 @st.cache_resource
-def get_gemini_model(api_key: str):
+def get_gemini_model(api_key: str, model_name: str = "gemini-3.5-flash-lite"):
     """Lazy-load and cache the Gemini model instance once."""
     import google.generativeai as genai
 
     genai.configure(api_key=api_key)
     return genai.GenerativeModel(
-        "gemini-3.8-flash",
+        model_name,
         generation_config={"response_mime_type": "application/json"},
     )
 
 
+def _format_quota_error(exc: Exception) -> str | None:
+    msg = str(exc)
+    if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower():
+        return (
+            "Gemini API quota or rate limit reached for this project/model. "
+            "Wait for the cooldown window to pass, check your Google AI Studio project quota, "
+            "or switch to a key in a project with available quota."
+        )
+    return None
+
+
 def generate_itinerary_with_gemini(trip_data: dict, feedback: str = "") -> dict:
-    """Generate a structured day-by-day itinerary using Google Gemini."""
-    api_key = get_secret("GEMINI_API_KEY")
+    """Generate a concise, structured day-by-day itinerary using Google Gemini."""
+    api_key = get_config("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError(
             "Missing GEMINI_API_KEY. Add it in Streamlit Cloud Secrets or .streamlit/secrets.toml."
         )
 
-    model = get_gemini_model(api_key)
+    model_name = get_config("GEMINI_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+    model = get_gemini_model(api_key, model_name)
 
     destination = trip_data.get("destination", "Unknown")
     country = trip_data.get("country") or ""
@@ -128,38 +152,35 @@ def generate_itinerary_with_gemini(trip_data: dict, feedback: str = "") -> dict:
     num_travelers = trip_data.get("num_travelers") or 1
     special_requests = trip_data.get("special_requests") or ""
 
-    prompt = f"""You are an expert travel planner. Create a detailed {num_days}-day travel itinerary for {destination}{f', {country}' if country else ''}.
+    prompt = f"""Create a concise {num_days}-day travel itinerary for {destination}{f', {country}' if country else ''}.
 
-TRIP DETAILS:
-- Destination: {destination}{f', {country}' if country else ''}
-- Duration: {num_days} days ({start_date} to {end_date})
-- Budget Level: {budget_level}
-- Travel Style: {travel_style}
-- Number of Travelers: {num_travelers}
-{f'- Special Requests: {special_requests}' if special_requests else ''}
-{f'- Feedback to incorporate: {feedback}' if feedback else ''}
+Trip details:
+- Dates: {start_date} to {end_date}
+- Budget: {budget_level} | Style: {travel_style} | Travelers: {num_travelers}
+{f'- Special requests: {special_requests}' if special_requests else ''}
+{f'- Feedback: {feedback}' if feedback else ''}
 
-Return JSON matching this exact schema:
+Return compact JSON matching this schema:
 {{
   "days": [
     {{
       "day_number": 1,
       "date": "{start_date}",
-      "title": "Catchy day title",
-      "summary": "2-3 sentence overview of the day.",
+      "title": "Short day title",
+      "summary": "1 sentence overview.",
       "activities": [
         {{
           "time_slot": "morning",
           "start_time": "09:00",
           "end_time": "11:00",
           "title": "Activity name",
-          "description": "2-3 sentence description.",
+          "description": "1 concise sentence.",
           "category": "attraction",
           "location_name": "Place name",
-          "location_address": "Address or neighborhood",
+          "location_address": "Neighborhood or area",
           "estimated_cost": 25.0,
           "currency": "USD",
-          "notes": "Helpful tip"
+          "notes": "Brief tip"
         }}
       ]
     }}
@@ -167,12 +188,12 @@ Return JSON matching this exact schema:
 }}
 
 Rules:
-- time_slot must be one of: "morning", "afternoon", "evening", "night"
-- category must be one of: "attraction", "dining", "accommodation", "transportation", "shopping", "entertainment", "nature", "culture"
-- Provide 4-6 activities per day with realistic places and USD cost estimates"""
+- time_slot: one of "morning", "afternoon", "evening", "night"
+- category: one of "attraction", "dining", "accommodation", "transportation", "shopping", "entertainment", "nature", "culture"
+- Keep to 3-4 activities per day with short descriptions so generation stays fast."""
 
     response = model.generate_content(prompt)
-    cleaned = response.text.strip()
+    cleaned = (response.text or "").strip()
 
     try:
         return json.loads(cleaned)
@@ -299,7 +320,7 @@ def render_auth_page() -> None:
                     st.success("Welcome back!")
                     st.rerun()
                 except Exception as e:
-                    st.error(f"Login failed: {e}") 
+                    st.error(f"Login failed: {e}")
 
         with tab_signup:
             with st.form("signup_form"):
@@ -379,7 +400,10 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
         with st.container(border=True):
             left, right = st.columns([3, 1])
             with left:
-                st.subheader(f"📍 {trip['destination']}" + (f", {trip['country']}" if trip.get("country") else ""))
+                st.subheader(
+                    f"📍 {trip['destination']}"
+                    + (f", {trip['country']}" if trip.get("country") else "")
+                )
                 st.caption(
                     f"📅 {trip.get('start_date') or 'Flexible'} → {trip.get('end_date') or 'Flexible'} "
                     f"• {trip.get('num_days') or '?'} days • "
@@ -400,7 +424,9 @@ def render_trip_builder(supabase: Client, user_id: str) -> None:
 
     with st.form("trip_builder_form"):
         col1, col2 = st.columns(2)
-        destination = col1.text_input("Destination City / Region *", placeholder="e.g., Tokyo, Paris, Bali")
+        destination = col1.text_input(
+            "Destination City / Region *", placeholder="e.g., Tokyo, Paris, Bali"
+        )
         country = col2.text_input("Country", placeholder="e.g., Japan, France, Indonesia")
 
         d1, d2 = st.columns(2)
@@ -473,7 +499,9 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
         st.session_state["page"] = "Dashboard"
         st.rerun()
 
-    st.title(f"📍 {trip['destination']}" + (f", {trip['country']}" if trip.get("country") else ""))
+    st.title(
+        f"📍 {trip['destination']}" + (f", {trip['country']}" if trip.get("country") else "")
+    )
     st.caption(
         f"📅 {trip.get('start_date') or 'Flexible'} → {trip.get('end_date') or 'Flexible'} "
         f"({trip.get('num_days') or '?'} days) • 💰 {trip.get('budget_level')} • "
@@ -490,14 +518,18 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
     with col_gen:
         if not days:
             if st.button("✨ Generate Itinerary with AI", type="primary", use_container_width=True):
-                with st.spinner("Crafting your personalized itinerary with Google Gemini..."):
+                with st.spinner("Crafting your personalized itinerary..."):
                     try:
                         ai_result = generate_itinerary_with_gemini(trip)
                         save_generated_itinerary(supabase, trip_id, ai_result)
                         st.success("Itinerary generated!")
                         st.rerun()
                     except Exception as exc:
-                        st.error(f"Generation failed: {exc}")
+                        quota_msg = _format_quota_error(exc)
+                        if quota_msg:
+                            st.warning(quota_msg)
+                        else:
+                            st.error(f"Generation failed: {exc}")
         else:
             with st.expander("🔄 Regenerate Itinerary with Feedback"):
                 feedback = st.text_area(
@@ -512,7 +544,11 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                             st.success("Itinerary updated!")
                             st.rerun()
                         except Exception as exc:
-                            st.error(f"Regeneration failed: {exc}")
+                            quota_msg = _format_quota_error(exc)
+                            if quota_msg:
+                                st.warning(quota_msg)
+                            else:
+                                st.error(f"Regeneration failed: {exc}")
 
     with col_del:
         if st.button("🗑️ Delete Trip", use_container_width=True):
@@ -528,7 +564,7 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
         tabs = st.tabs([f"Day {d['day_number']}" for d in days])
 
         for tab, day in zip(tabs, days):
-            with tab:            
+            with tab:
                 day_title = day.get("title") or f"Day {day['day_number']}"
                 st.markdown(f"### {day_title}")
                 if day.get("summary"):
@@ -547,7 +583,11 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                     )
                     loc = act.get("location_name") or ""
                     if act.get("location_address"):
-                        loc = f"{loc} ({act['location_address']})" if loc else act["location_address"]
+                        loc = (
+                            f"{loc} ({act['location_address']})"
+                            if loc
+                            else act["location_address"]
+                        )
 
                     st.markdown(
                         f"""
