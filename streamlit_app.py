@@ -58,6 +58,13 @@ st.markdown(
     background-position: center;
     background-attachment: fixed;
 }
+.stApp, .stApp p, .stApp label, .stApp span, .stMarkdown, h1, h2, h3 {
+    color: #f8fafc;
+}
+
+.activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
+    color: #0f172a;
+}
     </style>
     """,
     unsafe_allow_html=True,
