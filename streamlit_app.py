@@ -380,8 +380,8 @@ CATEGORY_MAP = {
     "stay": "accommodation",
     "lodging": "accommodation",
 }
-    activities_payload = []
-    for day in days_list:
+activities_payload = []
+for day in days_list:
         day_id = day_id_by_num.get(day.get("day_number"))
         if not day_id:
             continue
