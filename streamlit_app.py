@@ -385,7 +385,7 @@ for day in days_list:
         day_id = day_id_by_num.get(day.get("day_number"))
         if not day_id:
             continue
-         for idx, act in enumerate(day.get("activities", [])):
+        for idx, act in enumerate(day.get("activities", [])):
         raw_category = str(act.get("category", "")).strip().lower()
       clean_category = CATEGORY_MAP.get(raw_category, raw_category)
       if clean_category not in ALLOWED_CATEGORIES:
