@@ -366,7 +366,7 @@ def save_generated_itinerary(supabase: Client, trip_id: str, ai_result: dict) ->
     ]
     day_res = supabase.table("itinerary_days").insert(days_payload).execute()
     day_id_by_num = {row["day_number"]: row["id"] for row in day_res.data}
-   ALLOWED_CATEGORIES = {"attraction", "dining", "accommodation"}
+    ALLOWED_CATEGORIES = {"attraction", "dining", "accommodation"}
 
     CATEGORY_MAP = {
         "tourist place": "attraction",
