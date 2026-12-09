@@ -366,34 +366,34 @@ def save_generated_itinerary(supabase: Client, trip_id: str, ai_result: dict) ->
     ]
     day_res = supabase.table("itinerary_days").insert(days_payload).execute()
     day_id_by_num = {row["day_number"]: row["id"] for row in day_res.data}
-    ALLOWED_CATEGORIES = {"attraction", "dining", "accommodation"}
+   ALLOWED_CATEGORIES = {"attraction", "dining", "accommodation"}
 
     CATEGORY_MAP = {
-            "tourist place": "attraction",
-            "tourist places": "attraction",
-            "sightseeing": "attraction",
-            "activity": "attraction",
-            "food": "dining",
-            "restaurant": "dining",
-            "cafe": "dining",
-            "hotel": "accommodation",
-            "stay": "accommodation",
-            "lodging": "accommodation",
-        }
+        "tourist place": "attraction",
+        "tourist places": "attraction",
+        "sightseeing": "attraction",
+        "activity": "attraction",
+        "food": "dining",
+        "restaurant": "dining",
+        "cafe": "dining",
+        "hotel": "accommodation",
+        "stay": "accommodation",
+        "lodging": "accommodation",
+    }
 
-        activities_payload = []
-        for day in days_list:
-            day_id = day_id_by_num.get(day.get("day_number"))
-            if not day_id:
-                continue
-            for idx, act in enumerate(day.get("activities", [])):
-                raw_category = str(act.get("category", "")).strip().lower()
-                clean_category = CATEGORY_MAP.get(raw_category, raw_category)
-                if clean_category not in ALLOWED_CATEGORIES:
-                    clean_category = "attraction"
+    activities_payload = []
+    for day in days_list:
+        day_id = day_id_by_num.get(day.get("day_number"))
+        if not day_id:
+            continue
+        for idx, act in enumerate(day.get("activities", [])):
+            raw_category = str(act.get("category", "")).strip().lower()
+            clean_category = CATEGORY_MAP.get(raw_category, raw_category)
+            if clean_category not in ALLOWED_CATEGORIES:
+                clean_category = "attraction"
 
-                activities_payload.append(
-                    {
+            activities_payload.append(
+                {
                     "day_id": day_id,
                     "time_slot": act.get("time_slot"),
                     "start_time": act.get("start_time") or None,
