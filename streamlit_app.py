@@ -382,16 +382,17 @@ CATEGORY_MAP = {
 }
 activities_payload = []
 for day in days_list:
-        day_id = day_id_by_num.get(day.get("day_number"))
-        if not day_id:
-            continue
-        for idx, act in enumerate(day.get("activities", [])):
+    day_id = day_id_by_num.get(day.get("day_number"))
+    if not day_id:
+        continue
+    for idx, act in enumerate(day.get("activities", [])):
         raw_category = str(act.get("category", "")).strip().lower()
-      clean_category = CATEGORY_MAP.get(raw_category, raw_category)
-      if clean_category not in ALLOWED_CATEGORIES:
-          clean_category = "attraction"
-            activities_payload.append(
-                {
+        clean_category = CATEGORY_MAP.get(raw_category, raw_category)
+        if clean_category not in ALLOWED_CATEGORIES:
+            clean_category = "attraction"
+
+        activities_payload.append(
+            {
                     "day_id": day_id,
                     "time_slot": act.get("time_slot"),
                     "start_time": act.get("start_time") or None,
