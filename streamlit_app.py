@@ -1,11 +1,16 @@
 """TripCraft AI — Streamlit Edition (Optimized for Streamlit Community Cloud)."""
 
-from datetime import date, timedelta
+import base64
+import hashlib
+import html
 import json
 import os
 import re
+import secrets
 import urllib.parse
 import urllib.request
+from datetime import date, timedelta
+
 import streamlit as st
 from supabase import Client, create_client
 
@@ -16,19 +21,13 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+DEFAULT_APP_URL = "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
+
 # ── Custom Styling ───────────────────────────────────────────────────────────
 
 st.markdown(
     """
     <style>
-    .trip-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 1.25rem;
-        margin-bottom: 1rem;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-    }
     .activity-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
@@ -50,106 +49,100 @@ st.markdown(
     .badge-evening { background: #f3e8ff; color: #6b21a8; }
     .badge-night { background: #e0e7ff; color: #3730a3; }
     .badge-cat { background: #f1f5f9; color: #334155; }
-  html, body, [data-testid="stAppViewContainer"] {
-    background-color: #0f172a !important;
-    background-image:
-        linear-gradient(rgba(9, 13, 22, 0.42), rgba(15, 23, 42, 0.88)),
-        url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
-    background-size: cover !important;
-    background-position: center !important;
-    background-repeat: no-repeat !important;
-    background-attachment: scroll !important;
-    color: #f8fafc !important;
-}
 
-.stApp,
-section[data-testid="stMain"],
-.stMainBlockContainer,
-.block-container {
-    background: transparent !important;
-    background-color: transparent !important;
-}
-.stApp, .stApp p, .stApp label, .stApp span, .stMarkdown, h1, h2, h3 {
-    color: #f8fafc;
-}
+    html, body, [data-testid="stAppViewContainer"] {
+        background-color: #0f172a !important;
+        color: #f8fafc !important;
+    }
+    .stApp {
+        background-color: transparent !important;
+        background-image:
+            linear-gradient(rgba(9, 13, 22, 0.35), rgba(15, 23, 42, 0.72)),
+            url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
+        background-size: cover !important;
+        background-position: center !important;
+        background-repeat: no-repeat !important;
+        background-attachment: scroll !important;
+    }
+    section[data-testid="stMain"],
+    .stMainBlockContainer,
+    .block-container {
+        background: transparent !important;
+    }
 
-.activity-card, .activity-card p, .activity-card span, .activity-card div, .activity-card h4 {
-    color: #0f172a;
-}
+    /* Frosted dark-glass inputs */
+    .stApp div[data-baseweb="select"] > div,
+    .stApp div[data-baseweb="input"] > div,
+    .stApp input,
+    .stApp textarea {
+        background-color: rgba(15, 23, 42, 0.72) !important;
+        backdrop-filter: blur(8px) !important;
+        color: #f8fafc !important;
+        border: 1px solid rgba(255, 255, 255, 0.25) !important;
+        border-radius: 8px !important;
+    }
+    .stApp div[data-baseweb="select"] span,
+    .stApp div[data-baseweb="select"] div,
+    .stApp div[data-baseweb="select"] svg {
+        background-color: transparent !important;
+        color: #f8fafc !important;
+        fill: #f8fafc !important;
+    }
+    div[data-baseweb="popover"],
+    div[data-baseweb="popover"] ul,
+    ul[role="listbox"],
+    li[role="option"] {
+        background-color: rgba(15, 23, 42, 0.92) !important;
+        color: #f8fafc !important;
+        border-color: rgba(255, 255, 255, 0.15) !important;
+    }
+    li[role="option"]:hover,
+    li[role="option"][aria-selected="true"] {
+        background-color: rgba(22, 163, 74, 0.35) !important;
+        color: #ffffff !important;
+    }
 
-/* Frosted dark-glass "Filter by status" box & inputs */
-.stApp div[data-baseweb="select"] > div,
-.stApp div[data-baseweb="input"] > div,
-.stApp input,
-.stApp textarea {
-    background-color: rgba(15, 23, 42, 0.72) !important;
-    backdrop-filter: blur(8px) !important;
-    color: #f8fafc !important;
-    border: 1px solid rgba(255, 255, 255, 0.25) !important;
-    border-radius: 8px !important;
-}
+    section[data-testid="stSidebar"],
+    section[data-testid="stSidebar"] > div {
+        background-color: rgba(15, 23, 42, 0.85) !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+    }
+    header[data-testid="stHeader"] {
+        background-color: rgba(15, 23, 42, 0.55) !important;
+    }
 
-.stApp div[data-baseweb="select"] span,
-.stApp div[data-baseweb="select"] div,
-.stApp div[data-baseweb="select"] svg {
-    background-color: transparent !important;
-    color: #f8fafc !important;
-    fill: #f8fafc !important;
-}
+    .stApp [data-testid="stMarkdownContainer"],
+    .stApp [data-testid="stMarkdownContainer"] *,
+    .stApp [data-testid="stText"],
+    .stApp [data-testid="stWidgetLabel"],
+    .stApp [data-testid="stWidgetLabel"] *,
+    .stApp [data-testid="stCaptionContainer"],
+    .stApp [data-testid="stMetricValue"],
+    .stApp [data-testid="stMetricLabel"],
+    .stApp p, .stApp span, .stApp label, .stApp li {
+        background-color: transparent !important;
+        color: #f8fafc !important;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7) !important;
+    }
+    .stApp [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: rgba(15, 23, 42, 0.65) !important;
+    }
 
-/* Matching frosted dark dropdown popup ("all", "draft", "generated", "saved") */
-div[data-baseweb="popover"],
-div[data-baseweb="popover"] ul,
-ul[role="listbox"],
-li[role="option"] {
-    background-color: rgba(15, 23, 42, 0.92) !important;
-    color: #f8fafc !important;
-    border-color: rgba(255, 255, 255, 0.15) !important;
-}
-
-li[role="option"]:hover,
-li[role="option"][aria-selected="true"] {
-    background-color: rgba(22, 163, 74, 0.35) !important;
-    color: #ffffff !important;
-}
-
-/* Matching dark-glass sidebar & transparent top header */
-section[data-testid="stSidebar"],
-section[data-testid="stSidebar"] > div {
-    background-color: rgba(15, 23, 42, 0.85) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
-}
-
-header[data-testid="stHeader"] {
-    background-color: rgba(15, 23, 42, 0.55) !important;
-}
-.stApp {
-    background-color: transparent !important;
-    background-image:
-        linear-gradient(rgba(9, 13, 22, 0.35), rgba(15, 23, 42, 0.72)),
-        url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
-    background-size: cover !important;
-    background-position: center !important;
-    background-repeat: no-repeat !important;
-    background-attachment: scroll !important;
-}
-.stApp [data-testid="stMarkdownContainer"],
-.stApp [data-testid="stMarkdownContainer"] *,
-.stApp [data-testid="stText"],
-.stApp [data-testid="stWidgetLabel"],
-.stApp [data-testid="stWidgetLabel"] *,
-.stApp [data-testid="stCaptionContainer"],
-.stApp [data-testid="stMetricValue"],
-.stApp [data-testid="stMetricLabel"],
-.stApp p, .stApp span, .stApp label, .stApp li {
-    background-color: transparent !important;
-    color: #f8fafc !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7) !important;
-}
-
-.stApp [data-testid="stVerticalBlockBorderWrapper"] {
-    background-color: rgba(15, 23, 42, 0.65) !important;
-}
+    /* FIX: activity cards are white, so their text must be dark.
+       This must come AFTER the global light-text rules above. */
+    .stApp .activity-card,
+    .stApp .activity-card * {
+        color: #0f172a !important;
+        text-shadow: none !important;
+        background-color: transparent !important;
+    }
+    .stApp .activity-card { background-color: #ffffff !important; }
+    .stApp .activity-card .badge-morning { background-color: #fef3c7 !important; color: #92400e !important; }
+    .stApp .activity-card .badge-afternoon { background-color: #e0f2fe !important; color: #075985 !important; }
+    .stApp .activity-card .badge-evening { background-color: #f3e8ff !important; color: #6b21a8 !important; }
+    .stApp .activity-card .badge-night { background-color: #e0e7ff !important; color: #3730a3 !important; }
+    .stApp .activity-card .badge-cat { background-color: #f1f5f9 !important; color: #334155 !important; }
+    .stApp .activity-card .note-box { background-color: #f8fafc !important; color: #475569 !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -159,7 +152,7 @@ header[data-testid="stHeader"] {
 # ── Configuration & Clients ──────────────────────────────────────────────────
 
 
-def get_secret(key: str, default: str = "", cache: bool = True) -> str:
+def get_secret(key: str, default: str = "") -> str:
     """Read a secret from st.secrets first, then fall back to environment vars."""
     try:
         if key in st.secrets:
@@ -167,9 +160,12 @@ def get_secret(key: str, default: str = "", cache: bool = True) -> str:
     except Exception:
         pass
     if not os.getenv(key):
-        from dotenv import load_dotenv
+        try:
+            from dotenv import load_dotenv
 
-        load_dotenv()
+            load_dotenv()
+        except ImportError:
+            pass
     return os.getenv(key, default).strip()
 
 
@@ -193,27 +189,9 @@ CATEGORY_QUERY_HINTS = {
 }
 
 STOP_WORDS = {
-    "the",
-    "and",
-    "for",
-    "with",
-    "from",
-    "into",
-    "tour",
-    "trip",
-    "visit",
-    "explore",
-    "experience",
-    "local",
-    "guided",
-    "travel",
-    "scenery",
-    "landscape",
-    "attraction",
-    "attractions",
-    "famous",
-    "vip",
-    "access",
+    "the", "and", "for", "with", "from", "into", "tour", "trip", "visit",
+    "explore", "experience", "local", "guided", "travel", "scenery",
+    "landscape", "attraction", "attractions", "famous", "vip", "access",
 }
 
 
@@ -222,7 +200,7 @@ def clean_search_query(title: str, location: str = "", destination: str = "") ->
     combined = f"{location} {title} {destination}"
     no_parens = re.sub(r"\([^)]*\)", " ", combined)
     cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", no_parens).lower()
-    tokens = []
+    tokens: list[str] = []
     for word in cleaned.split():
         if len(word) > 2 and word not in STOP_WORDS and word not in tokens:
             tokens.append(word)
@@ -263,20 +241,17 @@ def _search_wikimedia_landscape(query: str) -> str | None:
         return None
     headers = {"User-Agent": "TripCraftAI/1.0 (Streamlit Travel Planner)"}
     try:
-        search_url = (
-            "https://en.wikipedia.org/w/api.php?"
-            + urllib.parse.urlencode(
-                {
-                    "action": "query",
-                    "generator": "search",
-                    "gsrsearch": query,
-                    "gsrlimit": 3,
-                    "prop": "pageimages",
-                    "piprop": "thumbnail",
-                    "pithumbsize": 800,
-                    "format": "json",
-                }
-            )
+        search_url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode(
+            {
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": query,
+                "gsrlimit": 3,
+                "prop": "pageimages",
+                "piprop": "thumbnail",
+                "pithumbsize": 800,
+                "format": "json",
+            }
         )
         req = urllib.request.Request(search_url, headers=headers)
         with urllib.request.urlopen(req, timeout=5) as resp:
@@ -285,9 +260,10 @@ def _search_wikimedia_landscape(query: str) -> str | None:
         pages = list((data.get("query") or {}).get("pages", {}).values())
         pages.sort(key=lambda p: p.get("index", 999))
         for page in pages:
-            thumb = (page.get("thumbnail") or {}).get("source")
-            w = int((page.get("thumbnail") or {}).get("width") or 0)
-            h = int((page.get("thumbnail") or {}).get("height") or 0)
+            thumb_info = page.get("thumbnail") or {}
+            thumb = thumb_info.get("source")
+            w = int(thumb_info.get("width") or 0)
+            h = int(thumb_info.get("height") or 0)
             if thumb and w >= h:
                 return thumb
     except Exception:
@@ -295,7 +271,7 @@ def _search_wikimedia_landscape(query: str) -> str | None:
     return None
 
 
-@st.cache_data(ttl=86400, max_entries=300)
+@st.cache_data(ttl=86400, max_entries=300, show_spinner=False)
 def get_accurate_photo_url(
     place_name: str,
     destination: str = "",
@@ -305,31 +281,19 @@ def get_accurate_photo_url(
     """Fetch a subject-matched landscape photo using Unsplash first, then Wikimedia."""
     cat_key = (category or "default").strip().lower()
     fallback = FALLBACK_IMAGES.get(cat_key, FALLBACK_IMAGES["default"])
-    unsplash_key = get_secret("UNSPLASH_ACCESS_KEY", default="", cache=False)
+    unsplash_key = get_secret("UNSPLASH_ACCESS_KEY")
 
-    place_only_query = clean_search_query(
-        title=location_name or place_name,
-        location="",
-        destination="",
-    )
+    place_only_query = clean_search_query(title=location_name or place_name)
     place_city_query = clean_search_query(
-        title=location_name or place_name,
-        location="",
-        destination=destination,
+        title=location_name or place_name, destination=destination
     )
     activity_query = clean_search_query(
-        title=place_name,
-        location=location_name,
-        destination=destination,
+        title=place_name, location=location_name, destination=destination
     )
     hint = CATEGORY_QUERY_HINTS.get(cat_key, "landmark architecture")
-    category_city_query = clean_search_query(
-        title=f"{hint} {destination}",
-        location="",
-        destination="",
-    )
+    category_city_query = clean_search_query(title=f"{hint} {destination}")
 
-    candidate_queries = []
+    candidate_queries: list[str] = []
     for q in [place_city_query, activity_query, place_only_query, category_city_query]:
         if q and q not in candidate_queries:
             candidate_queries.append(q)
@@ -349,23 +313,22 @@ def get_accurate_photo_url(
 
 @st.cache_data(ttl=3600)
 def _cached_config_value(key: str, default: str = "") -> str:
-    return get_secret(key, default=default, cache=False)
+    return get_secret(key, default=default)
 
 
 def get_config(key: str, default: str = "") -> str:
     if key == "GEMINI_API_KEY":
-        return get_secret(key, default=default, cache=False)
+        return get_secret(key, default=default)
     return _cached_config_value(key, default=default)
 
 
-@st.cache_resource
-def _base_supabase_client(url: str, key: str) -> Client:
-    """Cache base Supabase client initialization."""
-    return create_client(url, key)
-
-
 def get_supabase() -> Client:
-    """Return a Supabase client authenticated with the user's current session."""
+    """Return a per-browser-session Supabase client.
+
+    FIX: the old version used @st.cache_resource, which shares ONE client across
+    every visitor. Setting the auth token on it could leak one user's session
+    to another. Each Streamlit session now gets its own client.
+    """
     url = get_config("SUPABASE_URL")
     key = get_config("SUPABASE_KEY")
     if not url or not key:
@@ -375,7 +338,10 @@ def get_supabase() -> Client:
         )
         st.stop()
 
-    client = _base_supabase_client(url, key)
+    if "sb_client" not in st.session_state:
+        st.session_state["sb_client"] = create_client(url, key)
+    client: Client = st.session_state["sb_client"]
+
     session = st.session_state.get("session")
     if session and getattr(session, "access_token", None):
         client.postgrest.auth(session.access_token)
@@ -480,20 +446,81 @@ Rules:
 
 # ── Database Helpers (Batched & Cached) ──────────────────────────────────────
 
+# Must match the CHECK constraint on public.activities.category in Supabase.
+ALLOWED_CATEGORIES = {
+    "attraction", "dining", "accommodation", "transportation",
+    "shopping", "entertainment", "nature", "culture",
+}
+# Common synonyms the AI might use -> valid DB value.
+CATEGORY_MAP = {
+    "tourist place": "attraction",
+    "tourist places": "attraction",
+    "sightseeing": "attraction",
+    "activity": "attraction",
+    "food": "dining",
+    "restaurant": "dining",
+    "cafe": "dining",
+    "hotel": "accommodation",
+    "stay": "accommodation",
+    "lodging": "accommodation",
+    "transport": "transportation",
+    "travel": "transportation",
+    "shop": "shopping",
+    "market": "shopping",
+    "museum": "culture",
+    "history": "culture",
+    "park": "nature",
+    "outdoor": "nature",
+    "nightlife": "entertainment",
+}
+VALID_SLOTS = {"morning", "afternoon", "evening", "night"}
+TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
-def save_generated_itinerary(supabase: Client, trip_id: str, ai_result: dict) -> None:
+
+def _clean_time(value) -> str | None:
+    """Return 'HH:MM' if valid, else None (the DB column is TIME)."""
+    value = str(value or "").strip()
+    return value if TIME_RE.match(value) else None
+
+
+def _clean_cost(value) -> float | None:
+    """The DB column is DECIMAL; the AI sometimes returns '$25' or 'free'."""
+    if value is None or value == "":
+        return None
+    try:
+        return round(float(re.sub(r"[^0-9.]", "", str(value)) or "nan"), 2)
+    except ValueError:
+        return None
+
+
+def save_generated_itinerary(
+    supabase: Client, trip_id: str, ai_result: dict, start_date: str | None = None
+) -> None:
     """Persist AI-generated days and activities using bulk inserts."""
-    supabase.table("itinerary_days").delete().eq("trip_id", trip_id).execute()
-
     days_list = ai_result.get("days", [])
     if not days_list:
-        return
+        raise RuntimeError("The AI returned an empty itinerary. Please try again.")
+
+    # Only delete the old itinerary once we know we have a replacement.
+    supabase.table("itinerary_days").delete().eq("trip_id", trip_id).execute()
+
+    # Number days 1..N ourselves and compute dates from the trip's start date,
+    # so a malformed AI date can never break the DATE column.
+    base_date = None
+    if start_date:
+        try:
+            base_date = date.fromisoformat(str(start_date)[:10])
+        except ValueError:
+            base_date = None
+    for i, day in enumerate(days_list, start=1):
+        day["day_number"] = i
+        day["date"] = (base_date + timedelta(days=i - 1)).isoformat() if base_date else None
 
     days_payload = [
         {
             "trip_id": trip_id,
-            "day_number": day.get("day_number"),
-            "date": day.get("date") or None,
+            "day_number": day["day_number"],
+            "date": day["date"],
             "title": day.get("title"),
             "summary": day.get("summary"),
         }
@@ -501,20 +528,6 @@ def save_generated_itinerary(supabase: Client, trip_id: str, ai_result: dict) ->
     ]
     day_res = supabase.table("itinerary_days").insert(days_payload).execute()
     day_id_by_num = {row["day_number"]: row["id"] for row in day_res.data}
-    ALLOWED_CATEGORIES = {"attraction", "dining", "accommodation"}
-
-    CATEGORY_MAP = {
-        "tourist place": "attraction",
-        "tourist places": "attraction",
-        "sightseeing": "attraction",
-        "activity": "attraction",
-        "food": "dining",
-        "restaurant": "dining",
-        "cafe": "dining",
-        "hotel": "accommodation",
-        "stay": "accommodation",
-        "lodging": "accommodation",
-    }
 
     activities_payload = []
     for day in days_list:
@@ -527,19 +540,23 @@ def save_generated_itinerary(supabase: Client, trip_id: str, ai_result: dict) ->
             if clean_category not in ALLOWED_CATEGORIES:
                 clean_category = "attraction"
 
+            slot = str(act.get("time_slot") or "").strip().lower()
+            if slot not in VALID_SLOTS:
+                slot = "morning"
+
             activities_payload.append(
                 {
                     "day_id": day_id,
-                    "time_slot": act.get("time_slot"),
-                    "start_time": act.get("start_time") or None,
-                    "end_time": act.get("end_time") or None,
+                    "time_slot": slot,
+                    "start_time": _clean_time(act.get("start_time")),
+                    "end_time": _clean_time(act.get("end_time")),
                     "title": act.get("title") or "Activity",
                     "description": act.get("description"),
                     "category": clean_category,
                     "location_name": act.get("location_name"),
                     "location_address": act.get("location_address"),
-                    "estimated_cost": act.get("estimated_cost"),
-                    "currency": act.get("currency", "USD"),
+                    "estimated_cost": _clean_cost(act.get("estimated_cost")),
+                    "currency": str(act.get("currency") or "USD")[:8],
                     "notes": act.get("notes"),
                     "sort_order": idx,
                 }
@@ -550,26 +567,14 @@ def save_generated_itinerary(supabase: Client, trip_id: str, ai_result: dict) ->
 
     supabase.table("trips").update({"status": "generated"}).eq("id", trip_id).execute()
     fetch_itinerary.clear()
-    fetch_user_trips.clear()
 
 
-@st.cache_data(ttl=120, max_entries=50)
-def fetch_user_trips(user_id: str, access_token: str) -> list[dict]:
-    """Fetch and cache all trips for a user."""
-    supabase = get_supabase()
-    return (
-        supabase.table("trips")
-        .select("*")
-        .eq("user_id", user_id)
-        .order("updated_at", desc=True)
-        .execute()
-        .data
-    )
-
-
-@st.cache_data(ttl=300, max_entries=50)
+@st.cache_data(ttl=300, max_entries=50, show_spinner=False)
 def fetch_itinerary(trip_id: str, access_token: str) -> list[dict]:
-    """Fetch all days and nested activities in a single Supabase join query."""
+    """Fetch all days and nested activities in a single Supabase join query.
+
+    `access_token` is only part of the cache key so users never share cache entries.
+    """
     supabase = get_supabase()
     days = (
         supabase.table("itinerary_days")
@@ -586,7 +591,76 @@ def fetch_itinerary(trip_id: str, access_token: str) -> list[dict]:
     return days
 
 
-# ── Auth Views ───────────────────────────────────────────────────────────────
+# ── Auth: Email + Google OAuth (PKCE) ────────────────────────────────────────
+
+
+@st.cache_resource
+def _pkce_store() -> dict:
+    """Server-side map of oauth-state-id -> PKCE code verifier.
+
+    A Google login redirects the browser away and back, which creates a NEW
+    Streamlit session, so the verifier can't live in st.session_state.
+    """
+    return {}
+
+
+def _make_pkce_pair() -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+    return verifier, challenge
+
+
+def get_google_login_url() -> str:
+    """Build (once per session) the Supabase Google OAuth URL using PKCE."""
+    if "google_login_url" in st.session_state:
+        return st.session_state["google_login_url"]
+
+    app_url = get_config("APP_URL", DEFAULT_APP_URL).rstrip("/")
+    supabase_url = get_config("SUPABASE_URL").rstrip("/")
+    verifier, challenge = _make_pkce_pair()
+    sid = secrets.token_urlsafe(16)
+
+    store = _pkce_store()
+    if len(store) > 500:  # keep the dict from growing forever
+        store.clear()
+    store[sid] = verifier
+
+    url = f"{supabase_url}/auth/v1/authorize?" + urllib.parse.urlencode(
+        {
+            "provider": "google",
+            "redirect_to": f"{app_url}?sid={sid}",
+            "code_challenge": challenge,
+            "code_challenge_method": "s256",
+        }
+    )
+    st.session_state["google_login_url"] = url
+    return url
+
+
+def handle_oauth_callback() -> None:
+    """Finish Google login when Supabase redirects back with ?code=...&sid=..."""
+    params = st.query_params
+    code = params.get("code")
+    sid = params.get("sid")
+    if not code:
+        return
+
+    verifier = _pkce_store().pop(sid, None) if sid else None
+    try:
+        if not verifier:
+            raise RuntimeError("Login link expired. Please click 'Continue with Google' again.")
+        res = get_supabase().auth.exchange_code_for_session(
+            {"auth_code": code, "code_verifier": verifier}
+        )
+        st.session_state["user"] = res.user
+        st.session_state["session"] = res.session
+        st.query_params.clear()
+        st.rerun()
+    except Exception as exc:
+        st.query_params.clear()
+        st.session_state.pop("google_login_url", None)
+        st.error(f"Google sign-in failed: {exc}")
 
 
 def render_auth_page() -> None:
@@ -602,37 +676,43 @@ def render_auth_page() -> None:
             with st.form("login_form"):
                 email = st.text_input("Email", placeholder="you@example.com")
                 password = st.text_input("Password", type="password")
-                submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
+                submitted = st.form_submit_button(
+                    "Sign In", type="primary", use_container_width=True
+                )
 
             if submitted:
                 try:
                     supabase = get_supabase()
-                    res = supabase.auth.sign_in_with_password({"email": email, "password": password})
+                    res = supabase.auth.sign_in_with_password(
+                        {"email": email, "password": password}
+                    )
                     st.session_state["user"] = res.user
                     st.session_state["session"] = res.session
-                    st.success("Welcome back!")
                     st.rerun()
                 except Exception as e:
                     st.error(f"Login failed: {e}")
+
             try:
-                oauth_res = get_supabase().auth.sign_in_with_oauth(
-                    {
-                        "provider": "google",
-                        "options": {
-                            "redirect_to": "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
-                        },
-                    }
+                st.link_button(
+                    "Continue with Google",
+                    get_google_login_url(),
+                    use_container_width=True,
                 )
-                if oauth_res and getattr(oauth_res, "url", None):
-                    st.link_button("Continue with Google", oauth_res.url, use_container_width=True)
             except Exception as e:
                 st.error(f"Google button error: {e}")
 
         with tab_signup:
             with st.form("signup_form"):
                 full_name = st.text_input("Full Name", placeholder="Jane Doe")
-                email = st.text_input("Email", placeholder="you@example.com")
-                password = st.text_input("Password", type="password", help="Minimum 6 characters")
+                email = st.text_input(
+                    "Email", placeholder="you@example.com", key="signup_email"
+                )
+                password = st.text_input(
+                    "Password",
+                    type="password",
+                    help="Minimum 6 characters",
+                    key="signup_password",
+                )
                 confirm = st.text_input("Confirm Password", type="password")
                 submitted = st.form_submit_button(
                     "Create Account", type="primary", use_container_width=True
@@ -656,7 +736,6 @@ def render_auth_page() -> None:
                         if res.session:
                             st.session_state["user"] = res.user
                             st.session_state["session"] = res.session
-                            st.success("Account created!")
                             st.rerun()
                         else:
                             st.info(
@@ -699,8 +778,10 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
         st.info("No trips yet! Use **Plan New Trip** in the sidebar to create your first adventure.")
         return
 
-    status_filter = st.selectbox("Filter by status", ["all", "draft", "generated", "saved"])
-    filtered = trips if status_filter == "all" else [t for t in trips if t.get("status") == status_filter]
+    status_filter = st.selectbox("Filter by status", ["all", "draft", "generated", "saved", "archived"])
+    filtered = (
+        trips if status_filter == "all" else [t for t in trips if t.get("status") == status_filter]
+    )
 
     for trip in filtered:
         with st.container(border=True):
@@ -715,7 +796,7 @@ def render_dashboard(supabase: Client, user_id: str) -> None:
                     f"• {trip.get('num_days') or '?'} days • "
                     f"💰 {trip.get('budget_level', 'mid-range')} • "
                     f"🧭 {trip.get('travel_style', 'cultural')} • "
-                    f"Status: **{trip.get('status', 'draft').upper()}**"
+                    f"Status: **{(trip.get('status') or 'draft').upper()}**"
                 )
             with right:
                 if st.button("Open Trip", key=f"open_{trip['id']}", use_container_width=True):
@@ -784,6 +865,70 @@ def render_trip_builder(supabase: Client, user_id: str) -> None:
         st.rerun()
 
 
+def _esc(value) -> str:
+    """HTML-escape any value (AI output must never be injected raw)."""
+    return html.escape(str(value)) if value is not None else ""
+
+
+def render_activity_card(act: dict, trip: dict) -> None:
+    slot = str(act.get("time_slot") or "morning").lower()
+    if slot not in VALID_SLOTS:
+        slot = "morning"
+    cat = str(act.get("category") or "attraction").lower()
+    time_range = " – ".join(t for t in [act.get("start_time"), act.get("end_time")] if t)
+    cost = (
+        f"💵 {_esc(act['estimated_cost'])} {_esc(act.get('currency', 'USD'))}"
+        if act.get("estimated_cost") is not None
+        else ""
+    )
+    loc = act.get("location_name") or ""
+    if act.get("location_address"):
+        loc = f"{loc} ({act['location_address']})" if loc else act["location_address"]
+
+    photo_url = None
+    if cat in {"attraction", "culture", "nature", "entertainment", "desert", "adventure"}:
+        photo_url = get_accurate_photo_url(
+            place_name=act.get("title") or act.get("location_name") or "",
+            destination=trip.get("destination") or "",
+            category=cat,
+            location_name=act.get("location_name") or "",
+        )
+
+    photo_html = (
+        f'<img src="{_esc(photo_url)}" alt="{_esc(act.get("title") or "Place")}" '
+        f'style="width:100%;height:220px;object-fit:cover;background:#f8fafc;'
+        f'border-radius:8px;margin-bottom:0.65rem;" />'
+        if photo_url
+        else ""
+    )
+    notes_html = (
+        f'<div class="note-box" style="margin-top:0.5rem;padding:0.4rem 0.6rem;'
+        f'background:#f8fafc;border-radius:6px;font-size:0.82rem;">💡 {_esc(act["notes"])}</div>'
+        if act.get("notes")
+        else ""
+    )
+    card_html = "".join(
+        [
+            '<div class="activity-card">',
+            photo_html,
+            "<div>",
+            f'<span class="badge badge-{slot}">{slot.upper()}</span>',
+            f'<span class="badge badge-cat">{_esc(cat.upper())}</span>',
+            f'<span style="font-size:0.85rem;">{_esc(time_range)}</span>',
+            "</div>",
+            f'<h4 style="margin:0.5rem 0 0.25rem 0;">{_esc(act.get("title"))}</h4>',
+            f'<p style="margin:0 0 0.5rem 0;font-size:0.92rem;">{_esc(act.get("description"))}</p>',
+            '<div style="font-size:0.85rem;">',
+            f"📍 {_esc(loc)} &nbsp;&nbsp;" if loc else "",
+            cost,
+            "</div>",
+            notes_html,
+            "</div>",
+        ]
+    )
+    st.markdown(card_html, unsafe_allow_html=True)
+
+
 def render_trip_detail(supabase: Client, user_id: str) -> None:
     """Render trip details, AI generation, regeneration, and day-by-day itinerary."""
     trip_id = st.session_state.get("selected_trip_id")
@@ -791,15 +936,23 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
         st.info("Select a trip from the Dashboard first.")
         return
 
-    res = (
-        supabase.table("trips")
-        .select("*")
-        .eq("id", trip_id)
-        .eq("user_id", user_id)
-        .single()
-        .execute()
-    )
-    trip = res.data
+    try:
+        res = (
+            supabase.table("trips")
+            .select("*")
+            .eq("id", trip_id)
+            .eq("user_id", user_id)
+            .single()
+            .execute()
+        )
+        trip = res.data
+    except Exception:
+        st.warning("This trip could not be found (it may have been deleted).")
+        st.session_state.pop("selected_trip_id", None)
+        if st.button("← Back to Dashboard"):
+            st.session_state["page"] = "Dashboard"
+            st.rerun()
+        return
 
     if st.button("← Back to Dashboard"):
         st.session_state["page"] = "Dashboard"
@@ -827,7 +980,7 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                 with st.spinner("Crafting your personalized itinerary..."):
                     try:
                         ai_result = generate_itinerary_with_gemini(trip)
-                        save_generated_itinerary(supabase, trip_id, ai_result)
+                        save_generated_itinerary(supabase, trip_id, ai_result, trip.get("start_date"))
                         st.success("Itinerary generated!")
                         st.rerun()
                     except Exception as exc:
@@ -846,7 +999,7 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                     with st.spinner("Regenerating itinerary with your feedback..."):
                         try:
                             ai_result = generate_itinerary_with_gemini(trip, feedback=feedback)
-                            save_generated_itinerary(supabase, trip_id, ai_result)
+                            save_generated_itinerary(supabase, trip_id, ai_result, trip.get("start_date"))
                             st.success("Itinerary updated!")
                             st.rerun()
                         except Exception as exc:
@@ -859,9 +1012,9 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
     with col_del:
         if st.button("🗑️ Delete Trip", use_container_width=True):
             supabase.table("trips").delete().eq("id", trip_id).eq("user_id", user_id).execute()
+            fetch_itinerary.clear()
             st.session_state.pop("selected_trip_id", None)
             st.session_state["page"] = "Dashboard"
-            st.success("Trip deleted.")
             st.rerun()
 
     if days:
@@ -871,65 +1024,71 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
 
         for tab, day in zip(tabs, days):
             with tab:
-                day_title = day.get("title") or f"Day {day['day_number']}"
-                st.markdown(f"### {day_title}")
+                st.markdown(f"### {day.get('title') or 'Day ' + str(day['day_number'])}")
                 if day.get("summary"):
                     st.write(f"*{day['summary']}*")
-
                 for act in day.get("activities", []):
-                    slot = act.get("time_slot") or "morning"
-                    cat = act.get("category") or "attraction"
-                    time_range = " – ".join(
-                        [t for t in [act.get("start_time"), act.get("end_time")] if t]
-                    )
-                    cost = (
-                        f"💵 {act['estimated_cost']} {act.get('currency', 'USD')}"
-                        if act.get("estimated_cost") is not None
-                        else ""
-                    )
-                    loc = act.get("location_name") or ""
-                    if act.get("location_address"):
-                        loc = (
-                            f"{loc} ({act['location_address']})"
-                            if loc
-                            else act["location_address"]
-                        )
-                    photo_url = None
-                    if cat in {"attraction", "culture", "nature", "entertainment", "desert", "adventure"}:
-                        photo_url = get_accurate_photo_url(
-                            place_name=act.get("title") or act.get("location_name") or "",
-                            destination=trip.get("destination") or "",
-                            category=cat,
-                            location_name=act.get("location_name") or "",
-                        )
+                    render_activity_card(act, trip)
 
-                    photo_html = (
-                        f'<img src="{photo_url}" alt="{act.get("title", "Place")}" '
-                        f'style="width:100%;height:220px;object-fit:cover;background:#f8fafc;border-radius:8px;margin-bottom:0.65rem;" />'
-                        if photo_url
-                        else ""
-                    )
-                    card_html = "".join(
-                        [
-                            '<div class="activity-card">',
-                            photo_html,
-                            "<div>",
-                            f'<span class="badge badge-{slot}">{slot.upper()}</span>',
-                            f'<span class="badge badge-cat">{cat.upper()}</span>',
-                            f'<span style="color:#64748b;font-size:0.85rem;">{time_range}</span>',
-                            "</div>",
-                            f'<h4 style="margin:0.5rem 0 0.25rem 0;color:#0f172a;">{act.get("title")}</h4>',
-                            f'<p style="margin:0 0 0.5rem 0;color:#475569;font-size:0.92rem;">{act.get("description") or ""}</p>',
-                            '<div style="font-size:0.85rem;color:#334155;">',
-                            f"📍 {loc} &nbsp;&nbsp;" if loc else "",
-                            f"{cost}",
-                            "</div>",
-                            (
-                                f'<div style="margin-top:0.5rem;padding:0.4rem 0.6rem;background:#f8fafc;border-radius:6px;font-size:0.82rem;color:#475569;">💡 {act["notes"]}</div>'
-                                if act.get("notes")
-                                else ""
-                            ),
-                            "</div>",
-                        ]
-                    )
-                    st.markdown(card_html, unsafe_allow_html=True)
+
+# ── Main Entry Point (was missing from the original) ─────────────────────────
+
+
+def sign_out() -> None:
+    try:
+        get_supabase().auth.sign_out()
+    except Exception:
+        pass
+    for key in ("user", "session", "sb_client", "selected_trip_id", "google_login_url"):
+        st.session_state.pop(key, None)
+    st.session_state["page"] = "Dashboard"
+    st.cache_data.clear()
+    st.rerun()
+
+
+def main() -> None:
+    # Finish a Google login if we were redirected back with ?code=...
+    handle_oauth_callback()
+
+    user = st.session_state.get("user")
+    if not user or not st.session_state.get("session"):
+        render_auth_page()
+        return
+
+    user_id = user.id
+    supabase = get_supabase()
+    st.session_state.setdefault("page", "Dashboard")
+
+    with st.sidebar:
+        st.markdown("## ✈️ TripCraft AI")
+        st.caption(getattr(user, "email", "") or "")
+        st.divider()
+        if st.button("🗺️ Dashboard", use_container_width=True):
+            st.session_state["page"] = "Dashboard"
+            st.rerun()
+        if st.button("✨ Plan New Trip", use_container_width=True):
+            st.session_state["page"] = "Plan New Trip"
+            st.rerun()
+        st.divider()
+        if st.button("Sign Out", use_container_width=True):
+            sign_out()
+
+    page = st.session_state["page"]
+    try:
+        if page == "Plan New Trip":
+            render_trip_builder(supabase, user_id)
+        elif page == "Trip Detail":
+            render_trip_detail(supabase, user_id)
+        else:
+            render_dashboard(supabase, user_id)
+    except Exception as exc:
+        msg = str(exc)
+        if "JWT" in msg or "expired" in msg.lower():
+            st.warning("Your session expired. Please sign in again.")
+            sign_out()
+        else:
+            st.error(f"Something went wrong: {exc}")
+
+
+main()
+
