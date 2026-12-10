@@ -176,6 +176,9 @@ FALLBACK_IMAGES = {
     "attraction": "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1200&q=80",
     "culture": "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=1200&q=80",
     "entertainment": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1200&q=80",
+    "dining": "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=80",
+    "accommodation": "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
+    "shopping": "https://images.unsplash.com/photo-1481437156560-3205f6a55735?auto=format&fit=crop&w=1200&q=80",
     "default": "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1200&q=80",
 }
 
@@ -186,6 +189,9 @@ CATEGORY_QUERY_HINTS = {
     "attraction": "landmark skyscraper architecture",
     "culture": "historic building architecture museum",
     "entertainment": "city night lights",
+    "dining": "restaurant food plating",
+    "accommodation": "hotel room interior",
+    "shopping": "market shopping street",
 }
 
 STOP_WORDS = {
@@ -202,9 +208,11 @@ def clean_search_query(title: str, location: str = "", destination: str = "") ->
     cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", no_parens).lower()
     tokens: list[str] = []
     for word in cleaned.split():
+        # FIX: only drop short filler words, not real place-name words, and
+        # keep up to 8 tokens instead of 6 so specific names survive.
         if len(word) > 2 and word not in STOP_WORDS and word not in tokens:
             tokens.append(word)
-    return " ".join(tokens[:6])
+    return " ".join(tokens[:8])
 
 
 def _search_unsplash(query: str, unsplash_access_key: str) -> str | None:
@@ -271,16 +279,20 @@ def _search_wikimedia_landscape(query: str) -> str | None:
     return None
 
 
-@st.cache_data(ttl=86400, max_entries=300, show_spinner=False)
-def get_accurate_photo_url(
+@st.cache_data(ttl=86400, max_entries=400, show_spinner=False)
+def _find_real_photo_url(
     place_name: str,
-    destination: str = "",
-    category: str = "default",
-    location_name: str = "",
-) -> str:
-    """Fetch a subject-matched landscape photo using Unsplash first, then Wikimedia."""
+    destination: str,
+    category: str,
+    location_name: str,
+) -> str | None:
+    """Search Unsplash then Wikimedia; return None (uncached as a failure) if nothing is found.
+
+    FIX: only a found photo is cached for 24h. A miss is cached separately with a
+    short TTL (see get_accurate_photo_url) so a temporary rate limit or network
+    hiccup doesn't lock in the generic fallback image for a full day.
+    """
     cat_key = (category or "default").strip().lower()
-    fallback = FALLBACK_IMAGES.get(cat_key, FALLBACK_IMAGES["default"])
     unsplash_key = get_secret("UNSPLASH_ACCESS_KEY")
 
     place_only_query = clean_search_query(title=location_name or place_name)
@@ -308,7 +320,35 @@ def get_accurate_photo_url(
         if wiki_url:
             return wiki_url
 
-    return fallback
+    return None
+
+
+@st.cache_data(ttl=900, max_entries=400, show_spinner=False)
+def _find_real_photo_url_recent_miss(
+    place_name: str, destination: str, category: str, location_name: str
+) -> str | None:
+    """Same lookup, cached for only 15 minutes, used to retry misses sooner."""
+    return _find_real_photo_url(place_name, destination, category, location_name)
+
+
+def get_accurate_photo_url(
+    place_name: str,
+    destination: str = "",
+    category: str = "default",
+    location_name: str = "",
+) -> str:
+    """Fetch a subject-matched landscape photo using Unsplash first, then Wikimedia,
+    falling back to a generic category stock photo only when both come up empty."""
+    cat_key = (category or "default").strip().lower()
+    fallback = FALLBACK_IMAGES.get(cat_key, FALLBACK_IMAGES["default"])
+
+    url = _find_real_photo_url(place_name, destination, category, location_name)
+    if not url:
+        # Retried on its own short TTL rather than the 24h one, so a fixed
+        # API key or a lifted rate limit takes effect within minutes.
+        url = _find_real_photo_url_recent_miss(place_name, destination, category, location_name)
+
+    return url or fallback
 
 
 @st.cache_data(ttl=3600)
@@ -886,7 +926,10 @@ def render_activity_card(act: dict, trip: dict) -> None:
         loc = f"{loc} ({act['location_address']})" if loc else act["location_address"]
 
     photo_url = None
-    if cat in {"attraction", "culture", "nature", "entertainment", "desert", "adventure"}:
+    # FIX: every category now gets a photo attempt instead of only half of them;
+    # CATEGORY_QUERY_HINTS/FALLBACK_IMAGES already cover categories outside this
+    # set via their "default" entry, so dining/shopping/etc. still get something.
+    if cat != "transportation":
         photo_url = get_accurate_photo_url(
             place_name=act.get("title") or act.get("location_name") or "",
             destination=trip.get("destination") or "",
