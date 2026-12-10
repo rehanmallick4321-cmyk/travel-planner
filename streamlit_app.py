@@ -52,10 +52,6 @@ st.markdown(
 
     html, body, [data-testid="stAppViewContainer"] {
         background-color: #0f172a !important;
-        color: #f8fafc !important;
-    }
-    .stApp {
-        background-color: transparent !important;
         background-image:
             linear-gradient(rgba(9, 13, 22, 0.35), rgba(15, 23, 42, 0.72)),
             url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
@@ -63,6 +59,10 @@ st.markdown(
         background-position: center !important;
         background-repeat: no-repeat !important;
         background-attachment: scroll !important;
+        color: #f8fafc !important;
+    }
+    .stApp {
+        background: transparent !important;
     }
     section[data-testid="stMain"],
     .stMainBlockContainer,
@@ -1091,4 +1091,5 @@ def main() -> None:
 
 
 main()
+
 
