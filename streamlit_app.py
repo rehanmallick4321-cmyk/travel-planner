@@ -914,4 +914,22 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                             '<div class="activity-card">',
                             photo_html,
                             "<div>",
-                            f
+                            f'<span class="badge badge-{slot}">{slot.upper()}</span>',
+                            f'<span class="badge badge-cat">{cat.upper()}</span>',
+                            f'<span style="color:#64748b;font-size:0.85rem;">{time_range}</span>',
+                            "</div>",
+                            f'<h4 style="margin:0.5rem 0 0.25rem 0;color:#0f172a;">{act.get("title")}</h4>',
+                            f'<p style="margin:0 0 0.5rem 0;color:#475569;font-size:0.92rem;">{act.get("description") or ""}</p>',
+                            '<div style="font-size:0.85rem;color:#334155;">',
+                            f"📍 {loc} &nbsp;&nbsp;" if loc else "",
+                            f"{cost}",
+                            "</div>",
+                            (
+                                f'<div style="margin-top:0.5rem;padding:0.4rem 0.6rem;background:#f8fafc;border-radius:6px;font-size:0.82rem;color:#475569;">💡 {act["notes"]}</div>'
+                                if act.get("notes")
+                                else ""
+                            ),
+                            "</div>",
+                        ]
+                    )
+                    st.markdown(card_html, unsafe_allow_html=True)
