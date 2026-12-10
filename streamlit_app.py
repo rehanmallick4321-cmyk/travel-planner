@@ -171,45 +171,154 @@ def get_secret(key: str, default: str = "", cache: bool = True) -> str:
 
         load_dotenv()
     return os.getenv(key, default).strip()
-@st.cache_data(ttl=86400, max_entries=300)
-def fetch_place_photo(place_name: str, destination: str = "") -> str | None:
-    """Fetch a thumbnail photo URL for a landmark/place from Wikipedia/Wikimedia."""
-    if not place_name:
+
+
+FALLBACK_IMAGES = {
+    "desert": "https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1200&q=80",
+    "adventure": "https://images.unsplash.com/photo-1533130061792-64b345e4a833?auto=format&fit=crop&w=1200&q=80",
+    "nature": "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1200&q=80",
+    "attraction": "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1200&q=80",
+    "culture": "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=1200&q=80",
+    "entertainment": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=1200&q=80",
+    "default": "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1200&q=80",
+}
+
+CATEGORY_QUERY_HINTS = {
+    "desert": "sand dunes desert landscape",
+    "adventure": "outdoor adventure travel landscape",
+    "nature": "scenic nature travel landscape",
+    "attraction": "famous travel landmark scenery",
+    "culture": "historic architecture travel scenery",
+    "entertainment": "city night lights travel",
+}
+
+STOP_WORDS = {
+    "the",
+    "and",
+    "for",
+    "with",
+    "from",
+    "into",
+    "tour",
+    "trip",
+    "visit",
+    "explore",
+    "experience",
+    "local",
+    "guided",
+}
+
+
+def clean_search_query(title: str, location: str = "", destination: str = "") -> str:
+    """Build a concise visual search phrase without brackets, noise words, or filler."""
+    combined = f"{title} {location} {destination}"
+    no_parens = re.sub(r"\([^)]*\)", " ", combined)
+    cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", no_parens).lower()
+    tokens = []
+    for word in cleaned.split():
+        if len(word) > 2 and word not in STOP_WORDS and word not in tokens:
+            tokens.append(word)
+    return " ".join(tokens[:5])
+
+
+def _search_pexels(query: str, pexels_api_key: str) -> str | None:
+    """Return a landscape photo URL from Pexels if available."""
+    if not query or not pexels_api_key:
         return None
+    try:
+        url = "https://api.pexels.com/v1/search?" + urllib.parse.urlencode(
+            {"query": query, "orientation": "landscape", "per_page": 6}
+        )
+        req = urllib.request.Request(url, headers={"Authorization": pexels_api_key})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
 
-    queries = [f"{place_name} {destination}".strip(), place_name.strip()]
-    headers = {"User-Agent": "TripCraftAI/1.0 (Streamlit Travel Planner)"}
-
-    for q in queries:
-        try:
-            search_url = (
-                "https://en.wikipedia.org/w/api.php?"
-                + urllib.parse.urlencode(
-                    {
-                        "action": "query",
-                        "generator": "search",
-                        "gsrsearch": q,
-                        "gsrlimit": 1,
-                        "prop": "pageimages",
-                        "piprop": "thumbnail",
-                        "pithumbsize": 600,
-                        "format": "json",
-                    }
-                )
-            )
-            req = urllib.request.Request(search_url, headers=headers)
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-
-            pages = data.get("query", {}).get("pages", {})
-            for page in pages.values():
-                thumb = page.get("thumbnail", {}).get("source")
-                if thumb:
-                    return thumb
-        except Exception:
-            continue
-
+        for photo in data.get("photos", []):
+            if int(photo.get("width") or 0) > int(photo.get("height") or 0):
+                src = photo.get("src") or {}
+                chosen = src.get("landscape") or src.get("large2x") or src.get("large")
+                if chosen:
+                    return chosen
+    except Exception:
+        return None
     return None
+
+
+def _search_wikimedia_landscape(query: str) -> str | None:
+    """Fallback landscape image lookup via Wikipedia/Wikimedia thumbnail API."""
+    if not query:
+        return None
+    headers = {"User-Agent": "TripCraftAI/1.0 (Streamlit Travel Planner)"}
+    try:
+        search_url = (
+            "https://en.wikipedia.org/w/api.php?"
+            + urllib.parse.urlencode(
+                {
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": query,
+                    "gsrlimit": 3,
+                    "prop": "pageimages",
+                    "piprop": "thumbnail",
+                    "pithumbsize": 800,
+                    "format": "json",
+                }
+            )
+        )
+        req = urllib.request.Request(search_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+
+        pages = list((data.get("query") or {}).get("pages", {}).values())
+        pages.sort(key=lambda p: p.get("index", 999))
+        for page in pages:
+            thumb = (page.get("thumbnail") or {}).get("source")
+            w = int((page.get("thumbnail") or {}).get("width") or 0)
+            h = int((page.get("thumbnail") or {}).get("height") or 0)
+            if thumb and w >= h:
+                return thumb
+    except Exception:
+        return None
+    return None
+
+
+@st.cache_data(ttl=86400, max_entries=300)
+def get_accurate_photo_url(
+    place_name: str,
+    destination: str = "",
+    category: str = "default",
+    location_name: str = "",
+) -> str:
+    """Fetch an accurate landscape image URL with category-aware fallback."""
+    cat_key = (category or "default").strip().lower()
+    fallback = FALLBACK_IMAGES.get(cat_key, FALLBACK_IMAGES["default"])
+    pexels_key = get_secret("PEXELS_API_KEY", default="", cache=False)
+
+    specific_query = clean_search_query(
+        title=place_name,
+        location=location_name,
+        destination=destination,
+    )
+    hint = CATEGORY_QUERY_HINTS.get(cat_key, "travel scenery landscape")
+    broad_query = clean_search_query(
+        title=f"{hint} {destination}",
+        location="",
+        destination="",
+    )
+
+    for q in [specific_query, broad_query]:
+        if not q:
+            continue
+        pexels_url = _search_pexels(q, pexels_key)
+        if pexels_url:
+            return pexels_url
+
+    wiki_url = _search_wikimedia_landscape(specific_query)
+    if wiki_url:
+        return wiki_url
+
+    return fallback
+
 
 @st.cache_data(ttl=3600)
 def _cached_config_value(key: str, default: str = "") -> str:
@@ -217,7 +326,6 @@ def _cached_config_value(key: str, default: str = "") -> str:
 
 
 def get_config(key: str, default: str = "") -> str:
-    # Read API keys fresh so secret updates apply immediately after reboot
     if key == "GEMINI_API_KEY":
         return get_secret(key, default=default, cache=False)
     return _cached_config_value(key, default=default)
@@ -480,12 +588,19 @@ def render_auth_page() -> None:
                 except Exception as e:
                     st.error(f"Login failed: {e}")
             try:
-                oauth_res = get_supabase().auth.sign_in_with_oauth({"provider": "google", "options": {"redirect_to": "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"}})
+                oauth_res = get_supabase().auth.sign_in_with_oauth(
+                    {
+                        "provider": "google",
+                        "options": {
+                            "redirect_to": "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
+                        },
+                    }
+                )
                 if oauth_res and getattr(oauth_res, "url", None):
                     st.link_button("Continue with Google", oauth_res.url, use_container_width=True)
             except Exception as e:
                 st.error(f"Google button error: {e}")
-           
+
         with tab_signup:
             with st.form("signup_form"):
                 full_name = st.text_input("Full Name", placeholder="Jane Doe")
@@ -753,15 +868,17 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                             else act["location_address"]
                         )
                     photo_url = None
-                    if cat in {"attraction", "culture", "nature", "entertainment"}:
-                        photo_url = fetch_place_photo(
-                            act.get("location_name") or act.get("title") or "",
-                            trip.get("destination") or "",
+                    if cat in {"attraction", "culture", "nature", "entertainment", "desert", "adventure"}:
+                        photo_url = get_accurate_photo_url(
+                            place_name=act.get("title") or act.get("location_name") or "",
+                            destination=trip.get("destination") or "",
+                            category=cat,
+                            location_name=act.get("location_name") or "",
                         )
 
                     photo_html = (
                         f'<img src="{photo_url}" alt="{act.get("title", "Place")}" '
-                        f'style="width:100%;max-height:360px;object-fit:contain;background:#f8fafc;border-radius:8px;margin-bottom:0.65rem;" />'
+                        f'style="width:100%;height:220px;object-fit:cover;background:#f8fafc;border-radius:8px;margin-bottom:0.65rem;" />'
                         if photo_url
                         else ""
                     )
