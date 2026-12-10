@@ -184,12 +184,12 @@ FALLBACK_IMAGES = {
 }
 
 CATEGORY_QUERY_HINTS = {
-    "desert": "sand dunes desert landscape",
-    "adventure": "outdoor adventure travel landscape",
-    "nature": "scenic nature travel landscape",
-    "attraction": "famous travel landmark scenery",
-    "culture": "historic architecture travel scenery",
-    "entertainment": "city night lights travel",
+    "desert": "sand dunes desert",
+    "adventure": "outdoor adventure",
+    "nature": "nature park lake mountain",
+    "attraction": "landmark monument",
+    "culture": "historic building architecture museum",
+    "entertainment": "city night lights",
 }
 
 STOP_WORDS = {
@@ -206,19 +206,25 @@ STOP_WORDS = {
     "experience",
     "local",
     "guided",
+    "travel",
+    "scenery",
+    "landscape",
+    "attraction",
+    "attractions",
+    "famous",
 }
 
 
 def clean_search_query(title: str, location: str = "", destination: str = "") -> str:
-    """Build a concise visual search phrase without brackets, noise words, or filler."""
-    combined = f"{title} {location} {destination}"
+    """Build a focused landmark/subject query while keeping specific place names intact."""
+    combined = f"{location} {title} {destination}"
     no_parens = re.sub(r"\([^)]*\)", " ", combined)
     cleaned = re.sub(r"[^a-zA-Z0-9\s]", " ", no_parens).lower()
     tokens = []
     for word in cleaned.split():
         if len(word) > 2 and word not in STOP_WORDS and word not in tokens:
             tokens.append(word)
-    return " ".join(tokens[:5])
+    return " ".join(tokens[:7])
 
 
 def _search_pexels(query: str, pexels_api_key: str) -> str | None:
@@ -289,33 +295,47 @@ def get_accurate_photo_url(
     category: str = "default",
     location_name: str = "",
 ) -> str:
-    """Fetch an accurate landscape image URL with category-aware fallback."""
+    """Fetch a subject-matched landscape photo using specific place queries first."""
     cat_key = (category or "default").strip().lower()
     fallback = FALLBACK_IMAGES.get(cat_key, FALLBACK_IMAGES["default"])
     pexels_key = get_secret("PEXELS_API_KEY", default="", cache=False)
 
-    specific_query = clean_search_query(
+    place_only_query = clean_search_query(
+        title=location_name or place_name,
+        location="",
+        destination="",
+    )
+    place_city_query = clean_search_query(
+        title=location_name or place_name,
+        location="",
+        destination=destination,
+    )
+    activity_query = clean_search_query(
         title=place_name,
         location=location_name,
         destination=destination,
     )
-    hint = CATEGORY_QUERY_HINTS.get(cat_key, "travel scenery landscape")
-    broad_query = clean_search_query(
+    hint = CATEGORY_QUERY_HINTS.get(cat_key, "landmark architecture")
+    category_city_query = clean_search_query(
         title=f"{hint} {destination}",
         location="",
         destination="",
     )
 
-    for q in [specific_query, broad_query]:
-        if not q:
-            continue
+    candidate_queries = []
+    for q in [place_city_query, activity_query, place_only_query, category_city_query]:
+        if q and q not in candidate_queries:
+            candidate_queries.append(q)
+
+    for q in candidate_queries:
         pexels_url = _search_pexels(q, pexels_key)
         if pexels_url:
             return pexels_url
 
-    wiki_url = _search_wikimedia_landscape(specific_query)
-    if wiki_url:
-        return wiki_url
+    for q in candidate_queries[:3]:
+        wiki_url = _search_wikimedia_landscape(q)
+        if wiki_url:
+            return wiki_url
 
     return fallback
 
