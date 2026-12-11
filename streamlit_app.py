@@ -12,6 +12,7 @@ import urllib.request
 from datetime import date, timedelta
 
 import streamlit as st
+import streamlit.components.v1 as components
 from supabase import Client, create_client
 
 st.set_page_config(
@@ -20,6 +21,62 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+
+def inject_pwa_support() -> None:
+    """Make the app installable as a Progressive Web App on phones.
+
+    Streamlit doesn't give us a way to add tags to the page's own <head>, so
+    this runs a tiny script inside a hidden component and has it reach up to
+    the parent page (same-origin, so this is allowed) to add them itself.
+    Needs `enableStaticServing = true` in .streamlit/config.toml, with the
+    manifest, icons and service worker placed in a `static/` folder next to
+    this script, so they're reachable at `<app-url>/app/static/...`.
+    """
+    components.html(
+        """
+        <script>
+        (function () {
+            const doc = window.parent.document;
+
+            if (!doc.querySelector('link[rel="manifest"]')) {
+                const link = doc.createElement('link');
+                link.rel = 'manifest';
+                link.href = 'app/static/manifest.json';
+                doc.head.appendChild(link);
+            }
+            if (!doc.querySelector('link[rel="apple-touch-icon"]')) {
+                const icon = doc.createElement('link');
+                icon.rel = 'apple-touch-icon';
+                icon.href = 'app/static/icon-192.png';
+                doc.head.appendChild(icon);
+            }
+            const metas = {
+                'theme-color': '#0f172a',
+                'apple-mobile-web-app-capable': 'yes',
+                'apple-mobile-web-app-status-bar-style': 'black-translucent',
+                'apple-mobile-web-app-title': 'TripCraft',
+            };
+            for (const [name, content] of Object.entries(metas)) {
+                if (!doc.querySelector(`meta[name="${name}"]`)) {
+                    const m = doc.createElement('meta');
+                    m.name = name;
+                    m.content = content;
+                    doc.head.appendChild(m);
+                }
+            }
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('app/static/sw.js').catch(() => {});
+            }
+        })();
+        </script>
+        """,
+        height=0,
+        width=0,
+    )
+
+
+inject_pwa_support()
 
 DEFAULT_APP_URL = "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
 
@@ -215,8 +272,34 @@ def clean_search_query(title: str, location: str = "", destination: str = "") ->
     return " ".join(tokens[:8])
 
 
+def _photo_text(item: dict) -> str:
+    """All the searchable words Unsplash gives us for one photo."""
+    parts = [
+        item.get("alt_description") or "",
+        item.get("description") or "",
+        " ".join(t.get("title", "") for t in (item.get("tags") or []) if isinstance(t, dict)),
+    ]
+    return " ".join(parts).lower()
+
+
+def _is_relevant(query: str, item: dict) -> bool:
+    """Require at least one meaningful query word to actually appear on the photo.
+
+    Unsplash ranks by relevance but still returns its closest match even when
+    nothing truly fits, so without this check a multi-word query (place + city +
+    category hint) can return a landscape photo of the wrong subject entirely.
+    Short/common words are ignored so a match on "street" or "city" alone,
+    for instance, doesn't count as relevant.
+    """
+    query_words = [w for w in query.split() if len(w) > 3]
+    if not query_words:
+        return True  # nothing specific enough to check against
+    text = _photo_text(item)
+    return any(w in text for w in query_words)
+
+
 def _search_unsplash(query: str, unsplash_access_key: str) -> str | None:
-    """Return a landscape photo URL from Unsplash if available."""
+    """Return a landscape photo URL from Unsplash, but only if it's actually relevant."""
     if not query or not unsplash_access_key:
         return None
     try:
@@ -224,7 +307,7 @@ def _search_unsplash(query: str, unsplash_access_key: str) -> str | None:
             {
                 "query": query,
                 "orientation": "landscape",
-                "per_page": 5,
+                "per_page": 10,
                 "client_id": unsplash_access_key,
             }
         )
@@ -233,11 +316,14 @@ def _search_unsplash(query: str, unsplash_access_key: str) -> str | None:
             data = json.loads(resp.read().decode("utf-8"))
 
         for item in data.get("results", []):
-            if int(item.get("width") or 0) > int(item.get("height") or 0):
-                urls = item.get("urls") or {}
-                chosen = urls.get("regular") or urls.get("full")
-                if chosen:
-                    return chosen
+            if int(item.get("width") or 0) <= int(item.get("height") or 0):
+                continue
+            if not _is_relevant(query, item):
+                continue
+            urls = item.get("urls") or {}
+            chosen = urls.get("regular") or urls.get("full")
+            if chosen:
+                return chosen
     except Exception:
         return None
     return None
@@ -396,7 +482,13 @@ def get_gemini_model(api_key: str, model_name: str = "gemini-3.5-flash-lite"):
     genai.configure(api_key=api_key)
     return genai.GenerativeModel(
         model_name,
-        generation_config={"response_mime_type": "application/json"},
+        generation_config={
+            "response_mime_type": "application/json",
+            # FIX: with no limit set, the SDK falls back to a default that can
+            # cut the response short on longer trips, silently dropping the
+            # later days/activities. Raised so a full multi-day plan fits.
+            "max_output_tokens": 8192,
+        },
     )
 
 
@@ -470,7 +562,8 @@ Return compact JSON matching this schema:
 Rules:
 - time_slot: one of "morning", "afternoon", "evening", "night"
 - category: one of "attraction", "dining", "accommodation", "transportation", "shopping", "entertainment", "nature", "culture"
-- Keep to 3-4 activities per day with short descriptions so generation stays fast."""
+- Give each day 5-7 activities that together cover morning, afternoon, evening and, where it fits the destination and travel style, night — not just 3-4. Vary what's included (sights, food, culture, downtime) rather than repeating the same type of activity.
+- Keep each description to one concise sentence so the response stays compact despite the extra activities."""
 
     response = model.generate_content(prompt)
     cleaned = (response.text or "").strip()
