@@ -192,143 +192,131 @@ inject_pwa_support()
 
 # ── Custom Styling (exact background image & dark-glass theme from 6b33bbe) ──
 
+_APP_CSS = """
+<style>
+.activity-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #2563eb;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 0.85rem;
+}
+.activity-img {
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+    background: #f8fafc;
+    border-radius: 8px;
+    margin-bottom: 0.65rem;
+    display: block;
+}
+.cover-img {
+    width: 100%;
+    max-height: 260px;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    margin-bottom: 1rem;
+    display: block;
+}
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-right: 0.4rem;
+}
+.badge-morning { background: #fef3c7; color: #92400e; }
+.badge-afternoon { background: #e0f2fe; color: #075985; }
+.badge-evening { background: #f3e8ff; color: #6b21a8; }
+.badge-night { background: #e0e7ff; color: #3730a3; }
+.badge-cat { background: #f1f5f9; color: #334155; }
+html, body, [data-testid="stAppViewContainer"] {
+    background-color: #0f172a !important;
+    background-image:
+        linear-gradient(rgba(9, 13, 22, 0.35), rgba(15, 23, 42, 0.72)),
+        url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-attachment: scroll !important;
+    color: #f8fafc !important;
+}
+.stApp { background: transparent !important; }
+section[data-testid="stMain"],
+.stMainBlockContainer,
+.block-container { background: transparent !important; }
+.stApp div[data-baseweb="select"] > div,
+.stApp div[data-baseweb="input"] > div,
+.stApp input,
+.stApp textarea {
+    background-color: rgba(15, 23, 42, 0.72) !important;
+    backdrop-filter: blur(8px) !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    border-radius: 8px !important;
+}
+.stApp div[data-baseweb="select"] span,
+.stApp div[data-baseweb="select"] div,
+.stApp div[data-baseweb="select"] svg {
+    background-color: transparent !important;
+    color: #f8fafc !important;
+    fill: #f8fafc !important;
+}
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] ul,
+ul[role="listbox"],
+li[role="option"] {
+    background-color: rgba(15, 23, 42, 0.92) !important;
+    color: #f8fafc !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+}
+li[role="option"]:hover,
+li[role="option"][aria-selected="true"] {
+    background-color: rgba(22, 163, 74, 0.35) !important;
+    color: #ffffff !important;
+}
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] > div {
+    background-color: rgba(15, 23, 42, 0.85) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+header[data-testid="stHeader"] { background-color: rgba(15, 23, 42, 0.55) !important; }
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] *,
+.stApp [data-testid="stText"],
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stWidgetLabel"] *,
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stMetricValue"],
+.stApp [data-testid="stMetricLabel"],
+.stApp p, .stApp span, .stApp label, .stApp li {
+    background-color: transparent !important;
+    color: #f8fafc !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7) !important;
+}
+.stApp [data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: rgba(15, 23, 42, 0.65) !important;
+}
+.stApp .activity-card,
+.stApp .activity-card * {
+    color: #0f172a !important;
+    text-shadow: none !important;
+    background-color: transparent !important;
+}
+.stApp .activity-card { background-color: #ffffff !important; }
+.stApp .activity-card .badge-morning { background-color: #fef3c7 !important; color: #92400e !important; }
+.stApp .activity-card .badge-afternoon { background-color: #e0f2fe !important; color: #075985 !important; }
+.stApp .activity-card .badge-evening { background-color: #f3e8ff !important; color: #6b21a8 !important; }
+.stApp .activity-card .badge-night { background-color: #e0e7ff !important; color: #3730a3 !important; }
+.stApp .activity-card .badge-cat { background-color: #f1f5f9 !important; color: #334155 !important; }
+.stApp .activity-card .note-box { background-color: #f8fafc !important; color: #475569 !important; }
+</style>
+"""
 st.markdown(
-    """
-    <style>
-    .activity-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-left: 4px solid #2563eb;
-        border-radius: 12px;
-        padding: 1rem 1.25rem;
-        margin-bottom: 0.85rem;
-    }
-    .activity-img {
-        width: 100%;
-        height: 220px;
-        object-fit: cover;
-        background: #f8fafc;
-        border-radius: 8px;
-        margin-bottom: 0.65rem;
-        display: block;
-    }
-    .cover-img {
-        width: 100%;
-        max-height: 260px;
-        object-fit: cover;
-        border-radius: 14px;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        margin-bottom: 1rem;
-        display: block;
-    }
-    .badge {
-        display: inline-block;
-        padding: 0.2rem 0.6rem;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        margin-right: 0.4rem;
-    }
-    .badge-morning { background: #fef3c7; color: #92400e; }
-    .badge-afternoon { background: #e0f2fe; color: #075985; }
-    .badge-evening { background: #f3e8ff; color: #6b21a8; }
-    .badge-night { background: #e0e7ff; color: #3730a3; }
-    .badge-cat { background: #f1f5f9; color: #334155; }
-
-    html, body, [data-testid="stAppViewContainer"] {
-        background-color: #0f172a !important;
-        background-image:
-            linear-gradient(rgba(9, 13, 22, 0.35), rgba(15, 23, 42, 0.72)),
-            url("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80") !important;
-        background-size: cover !important;
-        background-position: center !important;
-        background-repeat: no-repeat !important;
-        background-attachment: scroll !important;
-        color: #f8fafc !important;
-    }
-    .stApp {
-        background: transparent !important;
-    }
-    section[data-testid="stMain"],
-    .stMainBlockContainer,
-    .block-container {
-        background: transparent !important;
-    }
-
-    /* Frosted dark-glass inputs */
-    .stApp div[data-baseweb="select"] > div,
-    .stApp div[data-baseweb="input"] > div,
-    .stApp input,
-    .stApp textarea {
-        background-color: rgba(15, 23, 42, 0.72) !important;
-        backdrop-filter: blur(8px) !important;
-        color: #f8fafc !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
-        border-radius: 8px !important;
-    }
-    .stApp div[data-baseweb="select"] span,
-    .stApp div[data-baseweb="select"] div,
-    .stApp div[data-baseweb="select"] svg {
-        background-color: transparent !important;
-        color: #f8fafc !important;
-        fill: #f8fafc !important;
-    }
-    div[data-baseweb="popover"],
-    div[data-baseweb="popover"] ul,
-    ul[role="listbox"],
-    li[role="option"] {
-        background-color: rgba(15, 23, 42, 0.92) !important;
-        color: #f8fafc !important;
-        border-color: rgba(255, 255, 255, 0.15) !important;
-    }
-    li[role="option"]:hover,
-    li[role="option"][aria-selected="true"] {
-        background-color: rgba(22, 163, 74, 0.35) !important;
-        color: #ffffff !important;
-    }
-
-    section[data-testid="stSidebar"],
-    section[data-testid="stSidebar"] > div {
-        background-color: rgba(15, 23, 42, 0.85) !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
-    }
-    header[data-testid="stHeader"] {
-        background-color: rgba(15, 23, 42, 0.55) !important;
-    }
-
-    .stApp [data-testid="stMarkdownContainer"],
-    .stApp [data-testid="stMarkdownContainer"] *,
-    .stApp [data-testid="stText"],
-    .stApp [data-testid="stWidgetLabel"],
-    .stApp [data-testid="stWidgetLabel"] *,
-    .stApp [data-testid="stCaptionContainer"],
-    .stApp [data-testid="stMetricValue"],
-    .stApp [data-testid="stMetricLabel"],
-    .stApp p, .stApp span, .stApp label, .stApp li {
-        background-color: transparent !important;
-        color: #f8fafc !important;
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7) !important;
-    }
-    .stApp [data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: rgba(15, 23, 42, 0.65) !important;
-    }
-
-    /* Keep activity cards crisp white with dark text */
-    .stApp .activity-card,
-    .stApp .activity-card * {
-        color: #0f172a !important;
-        text-shadow: none !important;
-        background-color: transparent !important;
-    }
-    .stApp .activity-card { background-color: #ffffff !important; }
-    .stApp .activity-card .badge-morning { background-color: #fef3c7 !important; color: #92400e !important; }
-    .stApp .activity-card .badge-afternoon { background-color: #e0f2fe !important; color: #075985 !important; }
-    .stApp .activity-card .badge-evening { background-color: #f3e8ff !important; color: #6b21a8 !important; }
-    .stApp .activity-card .badge-night { background-color: #e0e7ff !important; color: #3730a3 !important; }
-    .stApp .activity-card .badge-cat { background-color: #f1f5f9 !important; color: #334155 !important; }
-    .stApp .activity-card .note-box { background-color: #f8fafc !important; color: #475569 !important; }
-    </style>
-    """,
+    "\n".join(line.strip() for line in _APP_CSS.splitlines() if line.strip()),
     unsafe_allow_html=True,
 )
 
@@ -1014,23 +1002,25 @@ def render_activity_card(act: dict, img_url: str = "") -> None:
         else ""
     )
 
-    st.markdown(
-        f"""
-        <div class="activity-card">
-            {img_html}
-            <div>
-                <span class="badge badge-{slot}">{slot.upper()}</span>
-                <span class="badge badge-cat">{cat}</span>
-                <span style="font-size:0.85rem;">{time_range}</span>
-            </div>
-            <h4 style="margin:0.5rem 0 0.25rem 0;">{title}</h4>
-            <p style="margin:0 0 0.5rem 0;font-size:0.92rem;">{desc}</p>
-            <div style="font-size:0.85rem;">{loc_html}{cost}</div>
-            {notes_html}
-        </div>
-        """,
-        unsafe_allow_html=True,
+    # Single-line HTML with zero indentation/blank lines so CommonMark never
+    # interprets tags or empty placeholders as indented code blocks.
+    card_html = "".join(
+        [
+            '<div class="activity-card">',
+            img_html,
+            "<div>",
+            f'<span class="badge badge-{slot}">{slot.upper()}</span>',
+            f'<span class="badge badge-cat">{cat}</span>',
+            f'<span style="font-size:0.85rem;">{time_range}</span>',
+            "</div>",
+            f'<h4 style="margin:0.5rem 0 0.25rem 0;">{title}</h4>',
+            f'<p style="margin:0 0 0.5rem 0;font-size:0.92rem;">{desc}</p>',
+            f'<div style="font-size:0.85rem;">{loc_html}{cost}</div>',
+            notes_html,
+            "</div>",
+        ]
     )
+    st.markdown(card_html, unsafe_allow_html=True)
 
 
 def render_dashboard(supabase: Client, user_id: str) -> None:
