@@ -33,7 +33,8 @@ st.set_page_config(
 )
 
 DEFAULT_APP_URL = "https://travel-planner-2ovr5tn5z5dycsmepncfjt.streamlit.app"
-DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODEL = "gemini-3.8-flash"
 
 VALID_TIME_SLOTS = {"morning", "afternoon", "evening", "night"}
 VALID_CATEGORIES = {
@@ -480,7 +481,7 @@ def _search_unsplash(place: str, context: str, strict: bool) -> str:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=4) as resp:
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except Exception:
         return ""
@@ -534,7 +535,7 @@ def _search_wikipedia_photo(place: str, context: str, strict: bool) -> str:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=4) as resp:
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except Exception:
         return ""
@@ -602,7 +603,7 @@ def prefetch_activity_images(days: list[dict], context: str) -> dict[str, str]:
         return {}
 
     results: dict[str, str] = {}
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         futures = {
             loc: pool.submit(get_accurate_photo_url, loc, context, True)
             for loc in candidates
@@ -741,8 +742,10 @@ def generate_itinerary_with_gemini(trip_data: dict, feedback: str = "") -> dict:
             "Missing GEMINI_API_KEY. Add it in Streamlit Cloud Secrets or .streamlit/secrets.toml."
         )
 
-    model_name = get_config("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
-    model = _get_gemini_model(api_key, model_name)
+    primary_model = get_config("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    model_candidates = [primary_model]
+    if FALLBACK_GEMINI_MODEL and FALLBACK_GEMINI_MODEL != primary_model:
+        model_candidates.append(FALLBACK_GEMINI_MODEL)
 
     destination = trip_data.get("destination", "Unknown")
     country = trip_data.get("country") or ""
@@ -778,13 +781,13 @@ Return ONLY valid JSON matching this schema:
           "start_time": "09:00",
           "end_time": "11:00",
           "title": "Activity name",
-          "description": "1-2 concise sentences.",
+          "description": "1 concise sentence.",
           "category": "attraction",
           "location_name": "Exact official landmark or venue name",
           "location_address": "Neighborhood",
           "estimated_cost": 25.0,
           "currency": "USD",
-          "notes": "Brief tip"
+          "notes": "Short tip"
         }}
       ]
     }}
@@ -796,15 +799,31 @@ Rules:
 - category: "attraction", "dining", "accommodation", "transportation", "shopping", "entertainment", "nature", or "culture"
 - Include 5 to 6 activities per day (morning, midday, afternoon, evening, and optionally night)
 - Always use real, exact, official place names in location_name so photos and maps match accurately
-- Mix attractions, dining, culture/nature, and transport logically
-- Keep descriptions and notes concise (1-2 sentences) with realistic USD cost estimates
+- Keep every description and note to 1 short sentence for fast generation
 - Valid JSON only."""
 
-    try:
-        response = model.generate_content(prompt, request_options={"timeout": 90})
-        raw_text = response.text
-    except Exception as exc:
-        raise RuntimeError(_format_quota_error(exc))
+    raw_text = ""
+    last_exc = None
+    for idx, candidate in enumerate(model_candidates):
+        timeout_s = 45 if idx == 0 and len(model_candidates) > 1 else 90
+        try:
+            model = _get_gemini_model(api_key, candidate)
+            response = model.generate_content(prompt, request_options={"timeout": timeout_s})
+            raw_text = response.text
+            break
+        except Exception as exc:
+            last_exc = exc
+            err_msg = str(exc).lower()
+            # Only fall back on missing/unavailable/overloaded model errors, never bad API key.
+            retryable = any(
+                token in err_msg for token in ("404", "not found", "503", "unavailable", "overloaded", "deadline", "timeout")
+            )
+            if idx < len(model_candidates) - 1 and retryable:
+                continue
+            raise RuntimeError(_format_quota_error(exc))
+
+    if not raw_text:
+        raise RuntimeError(_format_quota_error(last_exc or RuntimeError("Empty Gemini response")))
 
     cleaned = raw_text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*\n?", "", cleaned)
@@ -825,31 +844,33 @@ Rules:
 def save_generated_itinerary(
     supabase: Client, trip_id: str, ai_result: dict, start_date: str = ""
 ) -> None:
-    """Validate and persist AI-generated days and activities to Supabase."""
+    """Validate and bulk-persist AI-generated days and activities to Supabase."""
     normalized_days = _normalize_itinerary(ai_result, start_date_str=start_date)
 
     # Delete existing days ONLY after validating the new payload.
     supabase.table("itinerary_days").delete().eq("trip_id", trip_id).execute()
 
-    for day in normalized_days:
-        day_res = (
-            supabase.table("itinerary_days")
-            .insert(
-                {
-                    "trip_id": trip_id,
-                    "day_number": day["day_number"],
-                    "date": day["date"],
-                    "title": day["title"],
-                    "summary": day["summary"],
-                }
-            )
-            .execute()
-        )
-        day_id = day_res.data[0]["id"]
+    # Single bulk insert for ALL days (instead of 1 HTTP call per day).
+    day_rows = [
+        {
+            "trip_id": trip_id,
+            "day_number": day["day_number"],
+            "date": day["date"],
+            "title": day["title"],
+            "summary": day["summary"],
+        }
+        for day in normalized_days
+    ]
+    day_res = supabase.table("itinerary_days").insert(day_rows).execute()
+    day_id_by_idx = [row["id"] for row in day_res.data]
 
-        act_rows = [{**act, "day_id": day_id} for act in day["activities"]]
-        if act_rows:
-            supabase.table("activities").insert(act_rows).execute()
+    # Single bulk insert for ALL activities across all days.
+    all_act_rows = []
+    for day, day_id in zip(normalized_days, day_id_by_idx):
+        for act in day["activities"]:
+            all_act_rows.append({**act, "day_id": day_id})
+    if all_act_rows:
+        supabase.table("activities").insert(all_act_rows).execute()
 
     supabase.table("trips").update({"status": "generated"}).eq("id", trip_id).execute()
     fetch_itinerary.clear()
@@ -1195,15 +1216,18 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
     with col_gen:
         if not days:
             if st.button("✨ Generate Itinerary with AI", type="primary", use_container_width=True):
-                with st.spinner("Crafting your personalized itinerary (5-6 activities/day) with Google Gemini..."):
+                with st.status("Crafting your personalized itinerary...", expanded=True) as status:
                     try:
+                        st.write("Generating 5–6 activities per day with Gemini Flash...")
                         ai_result = generate_itinerary_with_gemini(trip)
+                        st.write("Saving itinerary to Supabase...")
                         save_generated_itinerary(
                             supabase, trip_id, ai_result, start_date=trip.get("start_date") or ""
                         )
-                        st.success("Itinerary generated!")
+                        status.update(label="Itinerary generated!", state="complete")
                         st.rerun()
                     except Exception as exc:
+                        status.update(label="Generation failed", state="error")
                         st.error(f"Generation failed: {exc}")
         else:
             with st.expander("🔄 Regenerate Itinerary with Feedback"):
@@ -1212,15 +1236,18 @@ def render_trip_detail(supabase: Client, user_id: str) -> None:
                     placeholder="e.g., More outdoor spots, fewer museums, cheaper dining...",
                 )
                 if st.button("Regenerate Now", type="primary"):
-                    with st.spinner("Regenerating itinerary with your feedback..."):
+                    with st.status("Regenerating itinerary with your feedback...", expanded=True) as status:
                         try:
+                            st.write("Generating updated plan with Gemini Flash...")
                             ai_result = generate_itinerary_with_gemini(trip, feedback=feedback)
+                            st.write("Saving updated itinerary...")
                             save_generated_itinerary(
                                 supabase, trip_id, ai_result, start_date=trip.get("start_date") or ""
                             )
-                            st.success("Itinerary updated!")
+                            status.update(label="Itinerary updated!", state="complete")
                             st.rerun()
                         except Exception as exc:
+                            status.update(label="Regeneration failed", state="error")
                             st.error(f"Regeneration failed: {exc}")
 
     with col_del:
